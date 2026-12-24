@@ -237,7 +237,8 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
    }
    layoutLabels.current=()=>{
     const labels=(pack?.places||[]).flatMap(p=>{const el=dom.querySelector<HTMLElement>('[data-map-place="'+p.id+'"]'),button=el?.querySelector<HTMLButtonElement>('button');if(!button)return [];const pt=m.project(p.xy);return [{id:p.id,x:pt.x,y:pt.y,width:button.offsetWidth,height:button.offsetHeight,offset:p.labelOffset||[0,-28] as [number,number],active:selection.current.places.includes(p.id)}]});
-    const positions=layoutPlaceLabels(labels,dom.clientWidth,dom.clientHeight);
+    const dotBoxes=labels.map(p=>({left:p.x-10,top:p.y-10,right:p.x+10,bottom:p.y+10}));
+    const positions=layoutPlaceLabels(labels,dom.clientWidth,dom.clientHeight,dotBoxes);
     for(const [id,[x,y]] of positions){const el=dom.querySelector<HTMLElement>('[data-map-place="'+id+'"]'),button=el?.querySelector<HTMLButtonElement>('button'),line=el?.querySelector('line');if(button){button.style.left=x+'px';button.style.top=y+'px'}line?.setAttribute('x2',String(x));line?.setAttribute('y2',String(y))}
    };
    m.on('moveend',()=>layoutLabels.current());m.on('resize',()=>layoutLabels.current());requestAnimationFrame(()=>layoutLabels.current());
