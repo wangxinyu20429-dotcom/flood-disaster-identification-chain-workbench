@@ -1,0 +1,26 @@
+.metricLedger,.evBatch,.evBox{border:1px solid #d4e3df;background:#fff;border-radius:12px;padding:16px 20px;margin:12px 0 18px;line-height:1.65;overflow-wrap:anywhere}
+.metricLedger p,.evBox p,.evPane small,.evBatch small{font-size:13px;color:#506766;margin:6px 0;display:block}
+.evBox h3,.metricLedger h3,.evPane h2{margin:0 0 8px}
+.evBatch .buttonRow,.evBox .buttonRow,.evTasks,.evActions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.evSearch,.evPane select,.evBatch select{border:1px solid #ccdcdb;border-radius:7px;padding:10px 12px;background:white;max-width:100%;font-size:14px}
+.evSearch{width:min(430px,100%);margin:8px 0 17px}
+.evTick{accent-color:#047764;width:16px;height:16px;vertical-align:middle;margin-right:10px}
+.evPane{background:#f3f7f6;overflow-y:auto;min-width:0;padding:20px;border-right:1px solid #d5e2df}
+.evBox blockquote,.evContext{font-size:14px;line-height:1.85;margin:12px 0;padding:10px 14px;border-left:3px solid #429884;background:#f1f7f5;white-space:pre-wrap}
+.evContext mark{background:#ffedaa}
+.evBox .btn{white-space:normal;height:auto;margin-bottom:5px;overflow-wrap:anywhere}
+.evPane summary{cursor:pointer;margin:12px 0;color:#126659}
+.evPane select{width:100%}
+.detailShade .detail.wideEvidence{width:min(1240px,96vw);max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.wideEvidence .detailTop,.wideEvidence .detailActions{grid-column:1/-1}
+.wideEvidence .detailBody{min-width:0;overflow-y:auto}
+.evTasks{margin:14px 0}
+.evTasks select{max-width:360px}
+.evBatch input{max-width:100%}
+.evBatch .fileRow{justify-content:space-between;flex-wrap:wrap}
+.evActions{margin:12px 0}
+.evActions small{line-height:1.5}
+.evBatch .btn:disabled{opacity:.48}
+.evPane .related{text-align:left;overflow-wrap:anywhere}
+.evTags{margin:8px 0;display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:800px){.detailShade .detail.wideEvidence{width:100vw;display:block;overflow:auto}.wideEvidence .evPane,.wideEvidence .detailBody{overflow:visible}.wideEvidence .detailActions{position:sticky;bottom:0;background:white}.evTasks select{max-width:100%}}

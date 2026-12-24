@@ -1,0 +1,12 @@
+export * as workspace from './apps/knowledge-workbench/app/api/workspace/route';
+export * as corpus from './apps/knowledge-workbench/app/api/corpus/route';
+export * as extraction from './apps/knowledge-workbench/app/api/extraction/route';
+export * as eventChain from './apps/knowledge-workbench/app/api/event-chain/route';
+export * as zotero from './apps/knowledge-workbench/app/api/zotero/route';
+export * as localLibrary from './apps/knowledge-workbench/app/api/local-library/route';
+export * as extractionSeed from './apps/knowledge-workbench/app/api/extraction/seed/route';
+export * as files from './apps/knowledge-workbench/app/api/files/route';
+export * as backup from './apps/knowledge-workbench/app/api/backup/route';
+export * as share from './apps/knowledge-workbench/app/api/share/route';
+export * as knowledgeExport from './apps/knowledge-workbench/app/api/knowledge/export/route';
+export * as publicWorkspace from './apps/knowledge-workbench/app/api/public/workspace/route';

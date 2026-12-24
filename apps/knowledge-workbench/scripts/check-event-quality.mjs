@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {caseDraft} from '../lib/event-chain.ts';
+import {gateFinding,normalizeBatch,organize,physical,EVENT_POLICY} from '../lib/event-quality.ts';
+const event={id:"demo",date:"2023-07-01",title:"合成样例",country:"",summary:"",local:false};
+const src={file:"notice.md",title:"通报",multi:false,kind:"report",sourceId:"s",hash:"h"};
+const fact={id:"f",kind:"state",time:"20日",from:"东城泵站",to:"停止运行",quote:"20日东城泵站停止运行。",page:"原文",source:0};
+const pair={...fact,id:"p",kind:"link",from:"暴雨",to:"东城泵站停运",cue:"导致",quote:"20日暴雨导致东城泵站停运。"};
+for(const item of [{...fact,time:"21日"},{...fact,from:"北城泵站"},{...fact,to:"恢复运行"},{...pair,quote:"20日暴雨未导致东城泵站停运。"},{...pair,quote:"20日暴雨可能导致东城泵站停运。"},{...pair,from:pair.to,to:pair.from},{...pair,cue:"造成"}]){
+ assert.equal(gateFinding(item,src,event.id).kind,"check",item.quote);
+}
+assert.equal(gateFinding(fact,{...src,multi:true},event.id).kind,"check");
+assert.equal(gateFinding(fact,{...src,file:"数据与可得性.md"},event.id).kind,"check");
+assert.equal(gateFinding({...fact,quote:"东城泵站,20日,降雨量,12,mm",to:"降雨量 12mm"},{...src,file:"a.csv"},event.id).kind,"state");
+assert.equal(physical("暴雨导致东城泵站停运"),false);
+const quality=normalizeBatch(event.id,[src],[fact,pair],[{name:"暴雨"},{name:"东城泵站",location:"错误位置"},{name:"西城泵站"}]);
+assert.deepEqual(quality.objects.map(o=>[o.name,o.location]),[["东城泵站",""]]);
+const run={id:"run",eventId:event.id,engine:"deepseek/test",policy:EVENT_POLICY,inputs:[src],results:quality.findings,objects:quality.objects};
+const draft=caseDraft(event,undefined,run,["p","f"]);
+assert.equal(draft.objects.length,1);
+assert.equal(draft.links[0].to,"东城泵站停运");
+assert.throws(()=>caseDraft(event,draft,run,["p","f"]));
+const [point]=draft.events;
+draft.events.push({...point,id:"second",sourceId:"other"},{...point,id:"third",time:"21日",originalQuote:"21日东城泵站停止运行。"});
+const snapshot=structuredClone(draft);
+const view=organize(draft,event.id);
+assert.equal(view.points.length,2);
+assert.equal(view.points[0].extra.length,1);
+assert.deepEqual(draft,snapshot);
+const checked=structuredClone(draft), row=checked.events[0];
+row.sourceAudit={base:[row.id,row.object,row.time,row.state,row.quote,row.sourceId,row.sourceSha256],bucket:"context",time:"通报时",name:"泵站",state:"停运",reason:"范围待核",refs:[{file:"notice.md",locator:"第1行",quote:fact.quote}],targets:[]};
+const review=organize(checked,event.id).rows[0];
+assert.equal(review.bucket,"context");
+assert.equal(review.e.time,"通报时");
+assert.equal(review.raw.time,point.time);
+row.state="恢复";
+assert.equal(organize(checked,event.id).rows[0].bucket,"review");
+console.log("PASS: attributed states, event scope, negative and reversed claims, CSV, non-destructive grouping");

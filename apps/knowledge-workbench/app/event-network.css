@@ -1,0 +1,39 @@
+.netPanel{min-width:0;max-width:100%;overflow:hidden}
+.netPanel .sectionHead,.netOptions,.netActions,.netLegend,.netSearch,.netOptions button,.netActions button,.netLegend span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.netPanel .sectionHead,.netActions{justify-content:space-between}
+.netOptions{margin:14px 0}
+.netSearch,.netOptions button,.netOptions select,.netActions button{font:inherit;font-size:14px;max-width:100%;border-radius:7px;border:1px solid #cededc;background:white;padding:8px 12px;color:#254b58;cursor:pointer}
+.netOptions button[aria-pressed=true]{color:white;background:#087972;border-color:#087972}
+.netOptions button:disabled{opacity:.5;cursor:default}
+.netSearch input{font:inherit;border:0;max-width:100%;width:210px}
+.netGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,28%);border:1px solid #d5e4e2;border-radius:12px;overflow:hidden}
+.netActions,.netLegend,.netInspect{padding:14px 16px;font-size:14px}
+.netActions{border-bottom:1px solid #d5e4e2}
+.netActions button{padding:5px 9px}
+.netCanvas{background:#fcfefd;max-height:65vh;min-height:235px;overflow:auto}
+.netCanvas g{cursor:pointer;transition:opacity .15s}
+.netCanvas g:hover circle,.netCanvas g:focus circle{stroke:#163844;stroke-width:3px}
+.netCanvas g:hover path:last-child,.netCanvas g:focus path:last-child{stroke-width:3.6px}
+.netLegend{border-top:1px solid #d5e4e2;font-size:13px;color:#456574;column-gap:14px}
+.netLegend i{width:10px;height:10px}
+.netInspect{background:#f5f9f8;border-left:1px solid #d5e4e2;overflow:auto;max-height:76vh;overflow-wrap:anywhere}
+.netInspect .netEvidence{padding:12px 0;border-top:1px solid #d5e4e2;margin-top:12px}
+.netEvidence small,.netEvidence strong{display:block;margin:6px 0}
+.netEvidence small{color:#52717d}
+.netEvidence blockquote{margin:8px 0;padding:10px 12px;background:#fff;border-left:3px solid #68ac9e}
+.netEvidence details{font-size:13px;margin-top:9px}.netEvidence summary{cursor:pointer;color:#086c67}.netNote{padding:8px 10px;background:#e4f1ed;border-radius:6px;line-height:1.6;color:#175b59}
+@media(max-width:1220px){.netGrid{grid-template-columns:minmax(0,1fr)}.netInspect{max-height:42vh;border-top:1px solid #d5e4e2;border-left:0}}
+
+.netTopics{gap:7px}.netTopics button{padding:7px 13px;border-radius:18px}
+.netSequence{padding:17px 20px;border:1px solid #c9dfdb;background:white;border-radius:12px;margin-bottom:18px}
+.netSequence .sectionHead{margin:0 0 12px}.netSequence small{color:#537381}
+.netSteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(164px,100%),1fr));gap:8px}
+.netSteps button{display:grid;align-content:start;text-align:left;gap:4px;font:inherit;font-size:14px;color:#193c4c;border:1px solid #d9e7e5;background:#f6faf9;border-radius:8px;padding:10px;cursor:pointer}
+.netSteps button:hover,.netSteps button[aria-pressed=true]{border-color:#168877;background:#def3ee}
+.netStepQuote{margin-top:14px;font-size:14px}.netStepQuote blockquote{margin:8px 0;padding:10px 14px;background:#f5f9f9;border-left:3px solid #188372}
+.chainAudit{margin:12px 0;padding:14px 18px}
+.chainAudit summary{cursor:pointer;color:#145961;line-height:1.65}
+.auditRows{max-height:45vh;overflow:auto;overflow-wrap:anywhere}
+.auditRows details{padding:10px 0;border-top:1px solid #dfe7e5}
+.auditRows blockquote{padding:10px;background:#f2f7f6;margin:8px 0;border-left:3px solid #449a88}
+.auditRows a{color:#136766}

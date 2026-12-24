@@ -1,0 +1,2 @@
+# Local development only. Production owner is configured by the hosting service.
+SITE_OWNER_EMAIL=seedy@sites.test

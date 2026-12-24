@@ -1,0 +1,7 @@
+PyMuPDF
+openpyxl
+olefile
+rarfile
+rasterio
+pyogrio
+Pillow

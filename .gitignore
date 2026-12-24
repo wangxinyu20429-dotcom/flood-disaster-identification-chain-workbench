@@ -1,0 +1,48 @@
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+.ipynb_checkpoints/
+
+# Local research data; commit only reviewed metadata and documentation
+data/raw/
+data/interim/
+data/processed/
+data/private/
+data/backups/
+data/annotations/
+data/knowledge_snapshots/
+models/
+checkpoints/
+artifacts/
+experiments/runs/
+results/generated/
+*.ndjson
+*.sqlite
+*.sqlite3
+*.db
+.replica-data/
+backup_pre_refactor*/
+
+# Machine-local files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

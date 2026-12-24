@@ -1,0 +1,74 @@
+.pickField{display:grid;gap:8px;font-size:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.pickTrigger{display:flex;gap:10px;align-items:center;padding:9px 12px;background:white;border:1px solid #ccd9d6;border-radius:6px;font-size:15px;color:var(--teal);text-align:left;min-width:0}
+.pickTrigger:hover{border-color:var(--teal)}
+.pickTrigger span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.pickTrigger b{font-size:14px;font-weight:600}
+.pickDialog{margin:auto;padding:0;border:0;width:min(1040px,95vw);max-width:none;max-height:none;color:var(--ink);background:white;border-radius:12px;box-shadow:0 22px 90px #112e3b38}
+.pickDialog::backdrop{background:#102e3d69}
+body:has(.pickDialog[open]){overflow:hidden}
+.pickShell{height:min(760px,91dvh);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+.pickDialog button{display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:0}
+.pickDialog button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.pickHeader,.pickFoot,.pickTools,.pickScope{display:flex;align-items:center}
+.pickHeader{justify-content:space-between;padding:18px 24px 12px}
+.pickHeader h2{font-size:21px;color:var(--navy)}
+.pickDialog .pickIcon,.pickFoot button{justify-content:center;min-width:32px;height:32px;border-radius:5px}
+.pickIcon:hover,.pickFoot button:enabled:hover{background:var(--tealLight);color:var(--teal)}
+.pickTools{display:grid;grid-template-columns:minmax(0,1fr) 145px 172px auto;padding:0 24px 18px;gap:12px;border-bottom:1px solid var(--line)}
+.pickSearch{flex:1;min-width:0;position:relative}
+.pickSearch svg{position:absolute;left:12px;top:12px;color:var(--muted)}
+.pickTools .pickSearch input,.pickTools select,.pickEvent select{height:42px;font-size:14px;outline-offset:1px}
+.pickTools .pickSearch input{padding-left:39px}
+.pickDialog .pickTools select{width:100%;min-width:0} .pickDialog .pickSearch input:focus{outline:2px solid var(--teal);outline-offset:-1px}
+.pickDialog .pickReset{font-size:14px;color:var(--teal);padding:6px 2px}
+.pickBody{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:0}
+.pickGroups{background:#f5f8f7;padding:14px 10px;border-right:1px solid var(--line);overflow:auto}
+.pickGroups button{width:100%;border-radius:6px;font-size:14px;gap:9px;padding:13px 11px;white-space:nowrap}
+.pickGroups button:hover{background:#ebf1ef}
+.pickGroups button[aria-pressed=true]{background:#dcefeb;color:#076860;font-weight:650}
+.pickGroups span{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px}
+.pickMain{min-width:0;display:flex;flex-direction:column;min-height:0}
+.pickScope{padding:0 22px;gap:24px;border-bottom:1px solid var(--line);flex-shrink:0}
+.pickScope button{font-size:14px;padding:16px 0 13px;border-bottom:3px solid transparent;white-space:nowrap}
+.pickScope button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);font-weight:650}
+.pickScope button:hover{color:var(--teal)}
+.pickEvent{min-width:0;padding:10px 20px;border-bottom:1px solid var(--line)}
+.pickBulkBar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 20px;background:#f7fbf9;border-bottom:1px solid var(--line);flex-shrink:0}
+.pickDialog .pickBulkBtn{height:30px;padding:0 11px;border-radius:6px;border:1px solid #bcd4ce;background:white;color:var(--teal);font-size:13px;font-weight:600}
+.pickDialog .pickBulkBtn:hover{background:var(--tealLight)}
+.pickResults{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-gutter:stable}
+.pickResults .pickItem{display:flex;align-items:center;width:100%;padding:0 16px 0 18px;gap:12px;border-bottom:1px solid var(--line);text-align:left}
+.pickDialog .pickCheck{width:18px;min-width:18px;max-width:18px;height:18px;padding:0;margin:0;flex:0 0 18px;accent-color:var(--teal);cursor:pointer}
+.pickDialog .pickRowBtn{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:15px 0;text-align:left}
+.pickItem:hover,.pickItem[aria-current=true],.pickItem.checked{background:#f1f9f6}
+.pickItem[aria-current=true]{box-shadow:inset 3px 0 var(--teal)}
+.pickDialog .pickConfirm{background:var(--teal);color:white;padding:0 14px;height:34px;font-size:14px;font-weight:600;border-radius:6px}
+.pickDialog .pickConfirm:disabled{opacity:.45;cursor:not-allowed}
+.pickDialog .pickConfirm:enabled:hover{background:#096c64;color:white}
+.pickDetails{display:grid;gap:6px;flex:1;min-width:0;overflow-wrap:anywhere}
+.pickDetails strong{font-size:15px;line-height:1.52;font-weight:600}
+.pickMeta,.pickVersion{font-size:13px;color:#5b707a;line-height:1.55}
+.pickVersion{color:var(--amber)}
+.pickFile{display:flex;align-items:center;gap:5px;color:var(--teal);font-size:13px;white-space:nowrap}
+.pickFile[data-file=none]{color:#866028}
+.pickNext{color:#849b99}
+.pickEmpty{display:grid;justify-items:center;gap:8px;padding:48px 15px;font-size:15px}
+.pickFoot{padding:10px 20px;border-top:1px solid var(--line);gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.pickFoot span[role=status]{margin-left:auto}
+.pickFoot button{padding:0 6px}
+.pickFoot button[aria-label]{border:1px solid var(--line)}
+@media(max-width:760px){
+ .pickShell{height:94dvh}
+ .pickHeader{padding:10px 14px 6px}.pickHeader h2{font-size:18px}
+ .pickTools{display:grid;grid-template-columns:1fr 1.2fr auto;gap:8px;padding:0 12px 10px}
+ .pickSearch{grid-column:1/-1}.pickTools select{width:100%;padding:6px}
+ .pickBody{display:flex;flex-direction:column}.pickMain{flex:1}
+ .pickGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:100%;flex-shrink:0;gap:3px;padding:6px 8px;border-right:0}
+ .pickGroups button{padding:8px 6px;gap:3px;font-size:13px}.pickGroups span{font-size:12px}.pickGroups button svg,.pickNext{display:none}
+ .pickScope{gap:16px;overflow-x:auto;padding:0 12px}.pickScope button{font-size:13px;padding:12px 0 9px}
+ .pickEvent{padding:7px 12px}
+ .pickResults .pickItem{display:grid;gap:6px;padding:13px 12px}
+ .pickFoot{padding:8px;gap:7px;font-size:13px}
+}
+@media(max-width:355px){.pickGroups{grid-template-columns:repeat(2,minmax(0,1fr))}.pickScope{gap:10px;padding:0 7px}.pickFoot{gap:4px}.pickFoot button{font-size:12px}}
+@media(max-height:535px){.pickShell{height:96dvh;overflow:auto;grid-template-rows:auto auto minmax(255px,1fr) auto}.pickResults{overscroll-behavior:auto}}

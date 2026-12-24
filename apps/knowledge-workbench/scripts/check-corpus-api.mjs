@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:5173';
+assert.equal((await fetch(base+'/api/corpus')).status,401);
+const login=await fetch(base+'/signin-with-chatgpt?return_to=/',{redirect:'manual'});const cookie=login.headers.get('set-cookie').split(';')[0];
+async function req(url,body,status=200,origin=base){const r=await fetch(base+url,{method:body?'POST':'GET',headers:{cookie,Origin:origin,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const raw=await r.text();let j;try{j=JSON.parse(raw);}catch{j={error:raw};}assert.equal(r.status,status,JSON.stringify(j));return j;}
+const id='synthetic-'+crypto.randomUUID(),candidate={id:'rule',title:'虚构功能测试候选',claim:'只用于功能检查，不是研究结论',cause:'synthetic-x',effect:'synthetic-y',relation:'触发',knowledgeClass:'conditional_rule',sourceStatementType:'analyst_hypothesis',conditions:[],scope:'不能用作研究证据',evidence:[{page:1,quote:'虚构测试引句'}]};
+const doc={documentId:id,title:'SYNTHETIC TEST '+id,sourceHash:'a'.repeat(64),sourceKind:'literature',status:'rules_scanned_all_text',coverage:{totalPages:1,readPages:0},overview:'',dataMethods:[],findings:[],limitations:[],processing:{sourceWorkId:'doi:10.0000/fictional'},localPaths:['D:/fictional/test.pdf'],knowledge:[candidate,{...candidate,id:'fact',knowledgeClass:'event_observation',sourceStatementType:'reported_event'},{...candidate,id:'negative',polarity:'否定或不成立'}]};
+const pack={format:'flood-corpus-reading/v1',documents:[doc]};
+await req('/api/corpus',pack,403,'https://other.example');
+await req('/api/corpus',{...pack,documents:[{...doc,status:'semantic_read_complete'}]},400);
+await req('/api/corpus',pack);await req('/api/corpus',pack);
+assert.equal((await req('/api/corpus?id='+id)).coverage.readPages,0);
+assert.equal((await fetch(base+'/api/corpus?view=candidates')).status,401);
+const inbox=await req('/api/corpus?view=candidates&q='+encodeURIComponent(id));assert.equal(inbox.total,1);assert.equal(inbox.candidates[0].candidateId,'rule');assert.equal(inbox.candidates[0].origin,'rules');
+assert.equal((await req('/api/corpus?view=candidates&origin=ai&q='+encodeURIComponent(id))).total,0);
+await req('/api/corpus',{...pack,documents:[{...doc,sourceHash:'b'.repeat(64)}]},409);
+for(const invalid of ['fact','negative'])await req('/api/corpus',{action:'adopt',documentId:id,candidateIds:[invalid]},400);
+const adopted=await req('/api/corpus',{action:'adopt',documentId:id,candidateIds:['rule'],claim:'tampered'});assert.equal(adopted.created.length,1);
+const again=await req('/api/corpus',{action:'adopt',documentId:id,candidateIds:['rule']});assert.equal(again.skipped.length,1);
+assert.equal((await req('/api/corpus?view=candidates&q='+encodeURIComponent(id))).total,0,'Sent candidates leave the inbox without deleting their source reading');
+const ws=await req('/api/workspace'),saved=ws.records.find(r=>r.id===adopted.created[0]);assert.equal(saved.data.claim,candidate.claim);assert.equal(saved.data.status,'草稿');assert.equal(saved.data.knowledgeStage,'candidate');assert.equal(saved.data.reviewer,'');
+const backup=await(await fetch(base+'/api/backup',{headers:{cookie}})).text();assert.ok(JSON.parse(backup.split('\n')[0]).corpusReading.some(d=>d.documentId===id));
+assert.ok(!(await req('/api/knowledge/export')).rules.some(r=>r.id===adopted.created[0]));
+const list=await req('/api/corpus?q='+encodeURIComponent(id));assert.equal(list.total,1);assert.ok(list.totals.rulesScanned>=1);
+assert.equal(list.documents[0].sourceWorkId,'doi:10.0000/fictional');assert.deepEqual(list.documents[0].localPaths,doc.localPaths);
+console.log('PASS authenticated private corpus import, idempotency, hash conflict, event/negative rejection, draft-only adoption, backup, export isolation and search.');

@@ -1,0 +1,170 @@
+import {canonical,factorContext} from "./chain-context.ts";
+import type {CaseData} from "./domain";
+import type {ChainRun,Process} from "./event-chain";
+
+type Link=CaseData["links"][number]&{originalQuote?:string;sourceFile?:string;page?:string;reportedTime?:string;engine?:string;eventRun?:string;sourceSha256?:string};
+export type Chapter={title:string;context:string;steps:[time:string,label:string,site:string,relation:number,source:number,note?:string][]};
+export type ReviewedNetwork={
+ spatialDigest?:string;
+ chapters?:Chapter[];
+ runId:string;engine:string;checkedAt:string;policy:string;baseVersion:number;
+ sources:Record<string,{sourceId:string;file:string;hash:string}>;
+ relations:{decision?:string;reason?:string;revision?:string;scope?:string;original?:string;geo?:string;rules?:string[];links?:[string,string][];topic:string;inputs:string[];outputs:string[];role:string;condition:string;time:string;refs:[number,string,string,number][]}[];
+};
+export type RecordEdge={links?:[string,string][];support?:Link[];note?:string;topic?:string;scopeKey?:string;index:number;left:string[];right:string[];process?:Process;kind:string;link:Link};
+export type Vertex={id:string;name:string;category:number;x:number;y:number};
+type Arc={from:string;to:string;kind:string;refs:RecordEdge[]};
+export type Network={nodes:Vertex[];arcs:Arc[];records:RecordEdge[];width:number;height:number;fork:boolean;merge:boolean;title:string;directMany:boolean};
+const norm=(s:string)=>s.normalize("NFKC").replace(/\s+/g," ").replace(/(?<=[一-龥]) (?=[一-龥])/g,"").trim();
+const generic=/^(涝水|积水|雨水|洪水|水位|道路|隧道|挡墙|停电|被淹|人员伤亡|断行|中断|受损|水库|道路中断|停运|断电|flooding|flood|outage|road|damage)$/i;
+
+export function networkRecords(data?:CaseData,run?:ChainRun){
+ const labels=new Map(data?.objects.map(o=>[o.id,o.name]));
+ const links:Link[]=run?run.results.filter(x=>x.kind==="link").map(x=>{
+  const s=run.inputs[x.source];
+  return {from:x.from,to:x.to,process:x.process,type:x.cue,cue:x.cue,quote:x.quote,sourceId:s?.sourceId,sourceFile:s?.file,page:x.page,sourceSha256:s?.hash,reportedTime:x.time,engine:run.engine,eventRun:run.id};
+ }):data?.links||[];
+ return links.map((link,i):RecordEdge=>{
+  const label=(id:string)=>norm((run?"":labels.get(id))||id||"");
+  const p=link.process;
+  const valid=(v?:string[])=>Array.isArray(v)&&v.length&&v.length<=8&&v.every(s=>typeof s==="string"&&s.trim());
+  const process=p&&valid(p.inputs)&&valid(p.outputs)&&p.inputs.join("、")===link.from&&p.outputs.join("、")===link.to?p:undefined;
+  const left=process?process.inputs.map(norm):[label(link.from)],right=process?process.outputs.map(norm):[label(link.to)];
+  const meta=link.type+" "+(link.originalQuote||link.quote||"");
+  const kind=/时间先后|工程空间|物理入流接口|同一事故过程|空间对应/.test(link.type)?"过程关联":
+   /威胁|风险|可能|模拟|假设|并未|没有导致|未造成|预防|并非|情景|并不|无法确认|\b(?:may|risk|possible|not)\b/i.test(meta)?"风险或待辨别":
+   process?"原文关系组":link.eventRun?"历史候选":"档案关系";
+  return {index:i+1,left,right,process,kind,link};
+ }).filter(r=>r.left.every(Boolean)&&r.right.every(Boolean));
+}
+export function reviewedRecords(review:ReviewedNetwork):RecordEdge[]{
+ return review.relations.map((r,index)=>{
+  const refs=r.refs.map(([key,page,quote,num]):Link=>{
+   const source=review.sources[key];
+   return {from:r.inputs.join("、"),to:r.outputs.join("、"),sourceId:source.sourceId,sourceFile:source.file,sourceSha256:source.hash,
+    quote,page,type:r.role,reportedTime:r.time,eventRun:review.runId,engine:num?"模型线索 #"+num:"回查原文"};
+  });
+  return {links:r.links,scopeKey:r.scope,index:index+1,link:refs[0],support:refs.slice(1),left:r.inputs,right:r.outputs,topic:r.topic,note:[r.condition,r.reason,r.geo,...r.rules||[]].filter(Boolean).join(" · "),
+   kind:r.role==="防护响应"?"应急响应":["过程关联","时序","同场记录","空间条件","文献解释"].includes(r.role)?r.role:["风险","条件支持"].includes(r.role)?"风险或待辨别":"复核关系",
+   process:{inputs:r.inputs,outputs:r.outputs,logic:r.role==="共同作用"?"joint":"unknown"}};
+ });
+}
+// Join only a shared state in a compatible episode. Never generate an A→C shortcut.
+export function integrateRecords(rows:RecordEdge[],event:string){
+ const result=new Map<string,RecordEdge>();
+ for(const r of rows){
+  const l=r.link,p=r.process,c=p?.context;
+  const q=l.originalQuote||l.quote||"";
+  const ctx=factorContext(q,l.cue||l.type,r.left.length,c?.scope,c?.condition);
+  const place=canonical(ctx.scope,event);
+  const reported=norm(l.reportedTime||"");
+  const time=event==="zhengzhou720"?reported.replace(/^(?:(?:2021年)?7月)?(1[7-9]|2[0-3])日/,"2021-07-$1日"):reported;
+  const convert=(v:string[])=>[...new Set(v.map(x=>canonical(x,event)))];
+  const left=convert(r.left),right=convert(r.right);
+  if(left.some(a=>right.includes(a)))continue;
+  const kind=ctx.uncertain?"风险或待辨别":r.kind;
+  const scopeKey=JSON.stringify([place,time]);
+  const key=JSON.stringify([[...left].sort(),[...right].sort(),scopeKey,kind,ctx.effect,ctx.logic,ctx.condition,p?.logic,
+   !place||!q||kind==="风险或待辨别"?[l.sourceId,l.page,q]:null]);
+  const prev=result.get(key);
+  if(prev){
+   if(![prev.link,...prev.support!].some(x=>x.sourceId===l.sourceId&&x.page===l.page&&x.quote===l.quote))prev.support!.push(l);
+  }else{
+   const note=[place,ctx.effect,ctx.logic==="未说明"?"条件未说明":ctx.logic,ctx.condition].filter(Boolean).join(" · ");
+   result.set(key,{...r,kind,left,right,scopeKey,support:[],note});
+  }
+ }
+ return [...result.values()];
+}
+const ambiguous=/^(?:供电中断|道路断行|基站退服|溢洪道堵塞|城市内涝|极端暴雨|暴雨|降雨|山洪|洪涝|滑坡|内涝|道路积水|设备停运|通信中断|桥梁受损|河流洪水|水位上涨|受灾|列车迫停|人员被困|停水|断电|停运|失联)$/;
+function category(s:string){
+ if(/受阻|不及时|不力|失误|失联|无法|故障|失电|被困|滞留|死亡|受威胁/.test(s))return 2;
+ if(/调度|救援|停运指令|停课|转移|疏散|抢修|抢通|预警|主动|制动停车|保障|恢复|response|rescue/i.test(s))return 3;
+ if(/监管|淤积|建设|设计|地形|施工|侵占|低洼|库容|terrain/i.test(s))return 1;
+ if(/停电|受损|中断|死亡|被困|受淹|失电|停运|迫停|威胁|伤亡|倒塌|瘫痪|关闭|冲毁|影响|损失|damage|disrupt|fatalit/i.test(s))return 2;
+ return /对流|风暴|雨量|辐合线|极强|降水|降雨|雨水|大雨|台风|暴雨|气流|内涝|洪水|山洪|涝水|漫坝|水位|滑坡|积水|洪峰|洪灾|rain|flood/i.test(s)?0:2;
+}
+export function buildNetworks(records:RecordEdge[]){
+ const vertices=new Map<string,Vertex>(),connections=new Map<string,Set<string>>(),all=new Map<string,Arc>();
+ const vertex=(key:string,name:string,categoryId:number)=>{
+  if(!vertices.has(key)){vertices.set(key,{id:key,name,category:categoryId,x:0,y:0});connections.set(key,new Set())}
+  return key;
+ };
+ for(const r of records){
+  const {link,process,kind}=r;
+  const isolated=!r.topic&&(kind==="风险或待辨别"||kind==="过程关联");
+  // Same-event, exact label joins only. Never merge an unlocated generic state across excerpts.
+  const id=(s:string)=>{
+   const noPlace=r.scopeKey?.startsWith('["",');
+   const isolate=r.scopeKey?(isolated||noPlace&&(generic.test(s)||ambiguous.test(s))):!r.topic&&generic.test(s);
+   return vertex(JSON.stringify([s,isolated?kind:"",r.scopeKey,isolate?[link.sourceId,link.page,link.quote]:null]),s,category(s));
+  };
+  const edge=(from:string,to:string)=>{
+   const k=JSON.stringify([from,to,kind]);
+   if(!all.has(k))all.set(k,{from,to,kind,refs:[]});
+   all.get(k)!.refs.push(r);
+   connections.get(from)!.add(to);connections.get(to)!.add(from);
+  };
+  if(process&&r.left.length>1){
+   // A relation node represents one hyperedge. It does not assert a link for every pair.
+   const join=vertex("group:"+r.index,r.topic?link.type:process.logic==="joint"?"共同作用":"组合逻辑待判",4);
+   for(const x of r.left)edge(id(x),join);
+   for(const y of r.right)edge(join,id(y));
+  }else for(const y of r.right)edge(id(r.left[0]),id(y));
+ }
+ const seen=new Set<string>(),groups:Network[]=[];
+ const outgoing=new Map<string,Arc[]>();
+ for(const arc of all.values()){
+  if(!outgoing.has(arc.from))outgoing.set(arc.from,[]);
+  outgoing.get(arc.from)!.push(arc);
+ }
+ for(const start of vertices.keys()){
+  if(seen.has(start))continue;
+  const ids=[start];seen.add(start);
+  for(const k of ids)for(const id of connections.get(k)!)if(!seen.has(id)){ids.push(id);seen.add(id)}
+  const nodes=ids.map(id=>vertices.get(id)!),arcs=ids.flatMap(id=>outgoing.get(id)||[]);
+  const refs=[...new Set(arcs.flatMap(e=>e.refs))];
+  const incoming=new Map(ids.map(k=>[k,new Set<string>()]));
+  for(const a of arcs)incoming.get(a.to)!.add(a.from);
+  const merge=ids.some(k=>incoming.get(k)!.size>1);
+  const fork=ids.some(k=>new Set(outgoing.get(k)?.map(a=>a.to)).size>1);
+  const directMany=refs.some(r=>r.left.length>1&&r.right.length>1);
+  // Topological layers, with a bounded cycle fallback. Layout never creates links.
+  const rank=new Map<string,number>(),left=new Set(ids);
+  while(left.size){
+   let next=[...left].filter(k=>![...incoming.get(k)!].some(p=>left.has(p)));
+   if(!next.length)next=[left.values().next().value!];
+   for(const k of next){
+    rank.set(k,Math.max(0,...[...incoming.get(k)!].map(p=>(rank.get(p)??-1)+1)));
+    left.delete(k);
+   }
+  }
+  // Move late contributing factors next to their consequence, leaving true roots upstream.
+  if(refs[0]?.topic)for(const k of [...rank.keys()].reverse()){
+   const next=(outgoing.get(k)||[]).map(a=>rank.get(a.to)!);
+   if(next.length&&incoming.get(k)!.size===0)rank.set(k,Math.max(rank.get(k)!,Math.min(...next)-1));
+  }
+  const layers:Vertex[][]=[];
+  for(const n of nodes)(layers[rank.get(n.id)!]??=[]).push(n);
+  const height=Math.max(250,Math.max(...layers.map(ns=>ns.length))*94+40);
+  layers.forEach((ns,j)=>{
+   const center=(v:Vertex)=>{const p=[...incoming.get(v.id)!];return p.reduce((s,k)=>s+vertices.get(k)!.y,0)/Math.max(p.length,1)};
+   ns.sort((a,b)=>center(a)-center(b));
+   ns.forEach((n,i)=>{n.x=118+264*j;n.y=(i+0.5)*(height-40)/ns.length});
+  });
+  if(refs[0]?.topic){
+   // Order contributing factors by the downstream positions without changing edges.
+   for(const ns of [...layers].reverse()){
+    const target=(n:Vertex)=>{
+     const children=outgoing.get(n.id)||[];
+     return children.length?children.reduce((s,e)=>s+vertices.get(e.to)!.y,0)/children.length:n.y;
+    };
+    ns.sort((a,b)=>target(a)-target(b));
+    ns.forEach((n,i)=>{n.y=(i+0.5)*(height-40)/ns.length});
+   }
+  }
+  const title=nodes.filter(n=>n.category!==4).sort((a,b)=>connections.get(b.id)!.size-connections.get(a.id)!.size)[0]?.name||"关系组";
+  groups.push({nodes,arcs,records:refs,width:layers.length*264-28,height,fork,merge,title,directMany});
+ }
+ return groups.sort((a,b)=>Number(!!b.records[0]?.topic)*(b.records.length-a.records.length)||Number(b.directMany)-Number(a.directMany)||Number(b.fork&&b.merge)-Number(a.fork&&a.merge)||Number(b.width>=750)-Number(a.width>=750)||b.arcs.length-a.arcs.length);
+}

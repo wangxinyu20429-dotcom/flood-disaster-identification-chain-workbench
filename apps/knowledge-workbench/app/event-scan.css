@@ -1,0 +1,51 @@
+.scanArea,.scanArea .panel,.scanOutput{min-width:0;overflow-wrap:anywhere}
+.scanArea .sectionHead{flex-wrap:wrap;gap:12px}
+.scanArea .panel{margin:0 0 18px}
+.scanArea h3{margin:0 0 6px}
+.scanFilters,.scanBar,.scanPair,.scanFilters label,.scanRow label,.scanPair>span{display:flex;align-items:center;gap:12px}
+.scanFilters,.scanBar,.scanPair{flex-wrap:wrap}
+.scanFilters,.scanBar{margin:16px 0 10px}
+.scanFilters label,.scanBar input{flex:1 1 265px;min-width:0}
+.scanFilters label{position:relative}
+.scanFilters label svg{position:absolute;left:12px;color:#6c838d}
+.scanArea input:not([type=checkbox]),.scanArea select{background:white;color:#224352;border:1px solid #c7dcd9;border-radius:7px;padding:9px 12px;font-size:14px;line-height:1.45;min-height:40px;max-width:100%}
+.scanFilters label input:not([type=checkbox]){padding-left:38px;width:100%;min-width:0}
+.scanArea input:focus-visible,.scanArea select:focus-visible{outline:2px solid #278b80;outline-offset:1px}
+.scanFilters select{width:auto;max-width:100%}
+.scanList{overflow-y:auto;max-height:345px;border:1px solid #d8e4e2;border-radius:9px;overscroll-behavior:contain}
+.scanList p{padding:10px 16px}
+.scanRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,25%);align-items:center;gap:12px;padding:11px 15px;border-bottom:1px solid #e4ecea}
+.scanRow:last-child{border:0}
+.scanRow:hover{background:#f6f9f8}
+.scanRow.picked{background:#e8f5f0}
+.scanRow label{cursor:pointer;line-height:1.5;font-size:14px}
+.scanArea input[type=checkbox]{flex:none;width:17px;height:17px;accent-color:#0a8075;margin:0;cursor:pointer}
+.scanRow small,.scanFinding small{display:block;color:#5a727c;font-size:13px}
+.scanRow>small{text-align:right}
+.scanRow select{min-width:0;width:100%;font-size:13px}
+.scanBar .primary{margin-left:auto}
+.scanHelp{color:#526d75;font-size:14px;line-height:1.65;margin:12px 0}
+.scanHelp summary{cursor:pointer;color:#08776e}
+.scanArea .pickVersion,.scanArea [role=alert]{color:#9e421d}
+.scanOutput{scroll-margin-top:90px}
+.scanFinding{padding:18px 0;border-top:1px solid #deebe7;line-height:1.65}
+.scanPair>span{gap:6px;color:#08776e;font-size:14px}
+.scanPair strong{max-width:100%}
+.scanFinding blockquote{margin:10px 0;padding:10px 14px;background:#f4f8f7;border-left:3px solid #80b8ae;font-size:14px;white-space:pre-wrap}
+.scanFinding small{margin-top:8px}
+.matchedRules{margin:12px 0 4px;padding:12px 15px;background:#f3f9f6;border-radius:8px;border:1px solid #d7e9e0;font-size:14px}
+.matchedRules summary{cursor:pointer;color:#08695e;font-weight:600}
+.matchedRules details{border-top:1px solid #d7e9e0;padding:9px 0}
+.matchedRules p{margin:4px 0 9px}
+.scanArea .related{white-space:normal;text-align:left}
+@media(max-width:720px){
+ .scanArea .panel{padding:14px}
+ .scanRow{grid-template-columns:minmax(0,1fr);padding:10px;gap:4px}
+ .scanRow>small{text-align:left;padding-left:29px}
+ .scanFilters,.scanBar,.scanPair{gap:8px}
+ .scanArea .buttonRow{flex-wrap:wrap}
+ .scanFilters label{flex-basis:100%}
+ .scanArea .btn{max-width:100%;white-space:normal}
+ .scanBar .primary{margin-left:0}
+ .scanOutput .scanBar input{flex-basis:100%}
+}
