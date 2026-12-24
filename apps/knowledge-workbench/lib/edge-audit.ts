@@ -180,13 +180,16 @@ export async function auditRun(run:ChainRun,docs:ChainSource[],rules:Rules,versi
   if(f.kind==="state")continue;
   const d=docs[f.source],proof=d&&anchor(d,f);
   const exact=proof&&d.eventId===run.eventId&&d.hash===run.inputs[f.source]?.hash&&d.sourceId===run.inputs[f.source]?.sourceId;
-  const inputs=(f.process?.inputs||[f.from]).map(x=>state(x,s,run.eventId));
-  const outputs=(f.process?.outputs||[f.to]).map(x=>state(x,s,run.eventId));
+  const rawInputs=f.process?.inputs||[f.from];
+  const rawOutputs=f.process?.outputs||[f.to];
+  const pickZh=(raw:string[],zhList?:string[],singleZh?:string)=>zhList?.length===raw.length&&zhList.every(x=>x.trim())?zhList:raw.length===1&&singleZh?.trim()?[singleZh.trim()]:raw;
+  const inputs=pickZh(rawInputs,f.process?.inputsZh,f.fromZh).map(x=>state(x,s,run.eventId));
+  const outputs=pickZh(rawOutputs,f.process?.outputsZh,f.toZh).map(x=>state(x,s,run.eventId));
   const place=scopeOf(f,s,run.eventId);
   const site=s?.sites.find(x=>x.id===place);
   const broad=!place&&inputs.concat(outputs).some(x=>grouped.test(x));
   const scope=JSON.stringify([place,day(f.time),broad?f.source+"|"+f.page+"|"+f.offset:!place&&!day(f.time)?f.source+"|"+f.page:""]);
-  const topic=site?.name||family(f.from+" "+f.to);
+  const topic=site?.name||family(inputs.join(" ")+" "+outputs.join(" ")+" "+f.from+" "+f.to);
   const row:Row={inputs,outputs,topic,scope,time:f.time,role:"待核",decision:"条件待核",reason:"未通过二次核对",condition:f.process?.context?.condition||"",refs:exact?[[f.source,f.page,f.quote,i+1]]:[]};
   rows.push(row);
   if(!exact){row.reason="无法唯一回查同一事件的来源、版本、页码和原句";continue}
@@ -204,7 +207,7 @@ export async function auditRun(run:ChainRun,docs:ChainSource[],rules:Rules,versi
   if(dedup.has(key)){row.decision="移出主图";row.reason="同源重复，见 #"+dedup.get(key);continue}
   dedup.set(key,rows.length);
   if(!second){row.reason="缺少独立复核，保留候选";continue}
-  pending.push({row,refs,joint:inputs.length>1,input:{id:rows.length,before:f.process?.inputs||[f.from],after:f.process?.outputs||[f.to],evidence:f.quote,context:proof.context,other:refs.map(x=>x[2]),gis:space.slice(0,700),...(knowledge.guidance.length?{guidance:knowledge.guidance}:{}),ruleStatus:knowledge.hints.length?knowledge.hints.join("\n"):knowledge.notes.length?"本地规则未发现阻断，不代表条件已证实":"没有匹配知识"}});
+  pending.push({row,refs,joint:rawInputs.length>1,input:{id:rows.length,before:rawInputs,after:rawOutputs,evidence:f.quote,context:proof.context,other:refs.map(x=>x[2]),gis:space.slice(0,700),...(knowledge.guidance.length?{guidance:knowledge.guidance}:{}),ruleStatus:knowledge.hints.length?knowledge.hints.join("\n"):knowledge.notes.length?"本地规则未发现阻断，不代表条件已证实":"没有匹配知识"}});
  }
  for(let start=0;start<pending.length&&second;){
   const batch=pending.slice(start,start+6);
@@ -220,6 +223,13 @@ export async function auditRun(run:ChainRun,docs:ChainSource[],rules:Rules,versi
     row.reason="第二轮回答缺失或未逐字覆盖全部端点";continue;
    }
    row.reason=v.reason;row.decision=v.decision;
+   const zhIn=v.beforeZh?.length===input.before.length?v.beforeZh.map(x=>state(x,s,run.eventId)):undefined;
+   const zhOut=v.afterZh?.length===input.after.length?v.afterZh.map(x=>state(x,s,run.eventId)):undefined;
+   if(zhIn&&zhOut&&!zhIn.some(a=>zhOut.includes(a))){row.inputs=zhIn;row.outputs=zhOut;}
+   else{
+    if(zhIn&&!zhIn.some(a=>row.outputs.includes(a)))row.inputs=zhIn;
+    if(zhOut&&!row.inputs.some(a=>zhOut.includes(a)))row.outputs=zhOut;
+   }
    if(input.guidance?.length){
     const status=v.guidanceCheck;
     row.rules?.push("辅助核查 · "+(status||"未返回"));

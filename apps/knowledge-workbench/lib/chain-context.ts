@@ -26,7 +26,19 @@ const equivalents=[
  ["清水河","Qingshui River","qingshui river"],
  ["滦河","Luan River","luan river"],
  ["潘家口水库","Panjiakou Reservoir","panjiakou reservoir"],
- ["大黑汀水库","Daheiting Reservoir","daheiting reservoir"]
+ ["大黑汀水库","Daheiting Reservoir","daheiting reservoir"],
+ ["涿州市","Zhuozhou City","Zhuozhou"],
+ ["门头沟区","Mentougou District","Mentougou"],
+ ["昌平区","Changping District","Changping"],
+ ["房山区","Fangshan District","Fangshan"],
+ ["东淀蓄滞洪区","Dongdian storage and stagnation flood zone","Dongdian flood detention area","Dongdian"],
+ ["小清河分洪区","Xiaoqing River flood diversion area","Xiaoqinghe flood diversion area"],
+ ["兰沟洼蓄滞洪区","Langouwa stagnant flood storage area","Langouwa flood detention area","Langouwa"],
+ ["拒马河","Juma River"],
+ ["张坊","Zhangfang"],
+ ["大清河","Daqing River","Daqinghe River"],
+ ["永定河","Yongding River"],
+ ["霸州","Bazhou"]
 ];
 const genericRainRe=/^(?:本轮|本次|本场|这次|这场|此次|近期|当前|前期|连续多日的?|连日|持续性的?|持续|破纪录的?|罕见的?|特大|极端|极强|严重|短时|局地|上游|本地的?|流域内|华北地区|“?\d+[·.\-]\d+”?)?(?:破纪录的?|罕见的?|特大|极端|极强|严重|短时|持续|强|大)?(?:暴雨|强?降雨|强?降水)(?:天气|过程)?$|^(?:record-breaking|extreme|heavy|intense|severe|persistent|continuous)?\s*(?:rainstorm|rainfall|precipitation|rainstorms|heavy rain)$/i;
 export function isGenericRainSynonym(label:string){
