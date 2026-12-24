@@ -5,8 +5,8 @@ import type {FloodEvent} from "./event-library";
 export const CHAIN_ENGINE="event-rules/1.1";
 export type ChainSource={sourceType?:string;relationsOnly?:boolean;title:string;sourceId:string;file:string;hash:string;multi:boolean;kind:string;pages:TextPage[];warnings:string[];eventId:string};
 export type LineKind="link"|"state"|"check";
-export type Process={context?:import("./chain-context").FactorContext;via?:"continuation";inputs:string[];outputs:string[];logic:"joint"|"parallel"|"unknown"};
-export type Finding={process?:Process;id:string;kind:LineKind;from:string;to:string;time:string;reason:string;quote:string;page:string;offset:number;offsetBasis?:"normalized-utf16"|"raw-utf16";source:number;cue:string};
+export type Process={context?:import("./chain-context").FactorContext;via?:"continuation";inputs:string[];outputs:string[];inputsZh?:string[];outputsZh?:string[];logic:"joint"|"parallel"|"unknown"};
+export type Finding={process?:Process;id:string;kind:LineKind;from:string;to:string;fromZh?:string;toZh?:string;cueZh?:string;time:string;reason:string;quote:string;page:string;offset:number;offsetBasis?:"normalized-utf16"|"raw-utf16";source:number;cue:string};
 export type ChainObject={name:string;type:string;location:string};
 export type ChainRun={reviewedNetwork?:import("./process-network").ReviewedNetwork;episode?:import("./spatial").Episode;id:string;eventId:string;eventTitle:string;date:string;engine:string;geo:string;inputs:(Omit<ChainSource,"pages">&{pageCount:number})[];results:Finding[];warnings:string[];objects?:ChainObject[];summary?:string;policy?:string};
 const flood=/降水|降雨|雨量|暴雨|大雨|积水|供电|停水|淹|水位|洪|河水|倒灌|进水|径流|内涝|堤|溃|水库|山体|滑坡|泥石流|断电|停电|中断|停运|隧道|地铁|塌方|漫溢|泵站|排水|rain|flood|inundat|water level|landslide|submerged|overflow|outage|dam failure|power failure|power loss|electricity|power supply|pumping station|pump station|pump failure|levee breach|road closure|drainage|service disruption/i;
@@ -156,8 +156,10 @@ export function caseDraft(event:FloodEvent,current:CaseData|undefined,run:ChainR
   if(llm&&x.kind==="link"){
    // Link endpoints are process text, not physical assets. Preserve legacy id-based endpoints.
    const label=(s:string)=>d.objects.find(o=>o.id===s)?.name||s;
-   if(d.links.some(l=>l.sourceId===sourceId&&l.quote===quote&&label(l.from)===x.from&&label(l.to)===x.to))continue;
-   d.links.push({...(x.process?{process:x.process,cue:x.cue}:{}),from:x.from,to:x.to,type:"候选关系 · "+x.cue+"（待核）",sourceId,quote,...trace});
+   const dispFrom=x.fromZh||x.from,dispTo=x.toZh||x.to,dispCue=x.cueZh||x.cue;
+   const dispProcess=x.process?{...x.process,...(x.process.inputsZh?.length===x.process.inputs.length?{inputs:x.process.inputsZh}:{}),...(x.process.outputsZh?.length===x.process.outputs.length?{outputs:x.process.outputsZh}:{})}:undefined;
+   if(d.links.some(l=>l.sourceId===sourceId&&l.quote===quote&&label(l.from)===dispFrom&&label(l.to)===dispTo))continue;
+   d.links.push({...(dispProcess?{process:dispProcess,cue:dispCue}:{}),from:dispFrom,to:dispTo,type:"候选关系 · "+dispCue+"（待核）",sourceId,quote,...trace});
   }else if(x.kind==="link"){
    if(d.links.some(l=>l.sourceId===sourceId&&l.quote===quote&&d.objects.some(o=>o.id===l.from&&o.name===x.from)&&d.objects.some(o=>o.id===l.to&&o.name===x.to)))continue;
    d.links.push({from:node(x.from),to:node(x.to),type:"候选关系 · "+x.cue+"（待核）",sourceId,quote,...trace});

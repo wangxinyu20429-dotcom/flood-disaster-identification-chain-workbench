@@ -22,7 +22,11 @@ export function networkRecords(data?:CaseData,run?:ChainRun){
  const labels=new Map(data?.objects.map(o=>[o.id,o.name]));
  const links:Link[]=run?run.results.filter(x=>x.kind==="link").map(x=>{
   const s=run.inputs[x.source];
-  return {from:x.from,to:x.to,process:x.process,type:x.cue,cue:x.cue,quote:x.quote,sourceId:s?.sourceId,sourceFile:s?.file,page:x.page,sourceSha256:s?.hash,reportedTime:x.time,engine:run.engine,eventRun:run.id};
+  const proc=x.process?{...x.process,...(x.process.inputsZh?.length===x.process.inputs.length?{inputs:x.process.inputsZh}:{}),...(x.process.outputsZh?.length===x.process.outputs.length?{outputs:x.process.outputsZh}:{})}:undefined;
+  const fFrom=proc?proc.inputs.join("、"):(x.fromZh||x.from);
+  const fTo=proc?proc.outputs.join("、"):(x.toZh||x.to);
+  const fCue=x.cueZh||x.cue;
+  return {from:fFrom,to:fTo,process:proc,type:fCue,cue:fCue,quote:x.quote,sourceId:s?.sourceId,sourceFile:s?.file,page:x.page,sourceSha256:s?.hash,reportedTime:x.time,engine:run.engine,eventRun:run.id};
  }):data?.links||[];
  return links.map((link,i):RecordEdge=>{
   const label=(id:string)=>norm((run?"":labels.get(id))||id||"");
