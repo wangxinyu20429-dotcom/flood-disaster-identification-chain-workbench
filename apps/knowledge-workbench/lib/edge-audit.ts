@@ -289,7 +289,7 @@ export function reviewDraft(data:CaseData,run:ChainRun,version:number,eventId:st
  const g=run.reviewedNetwork;
  if(!g||g.runId!==run.id||g.baseVersion!==version||run.eventId!==eventId||data?.catalogueKey&&data.catalogueKey!==eventId)throw Error("事件或档案版本已变化，请重新识链");
  if(!g.relations.some(onGraph))throw Error("本次没有可入图的关系，原图保持不变");
- const next={...data,reviewedNetwork:g};
+ const next:CaseData={...data,reviewedNetwork:g,...(run.episode?.steps.length&&data.spatialStudy?{spatialStudy:{...data.spatialStudy,episode:run.episode}}:{})};
  if(JSON.stringify(next).length>400000)throw Error("档案超过容量，保留完整本机结果，请分专题选择材料");
  return next;
 }

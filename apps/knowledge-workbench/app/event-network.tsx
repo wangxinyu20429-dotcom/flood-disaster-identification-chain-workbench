@@ -174,7 +174,7 @@ export default function EventNetwork(props:Props){
  </div>;
  if(props.wide){
   const spatialTarget:Spatial=s||{eventId:run?.eventId||data?.catalogueKey||props.title,version:1,crs:"EPSG:4326",created:new Date().toISOString(),digest:"",sites:[],pairs:[],counts:{sites:0}};
-  return <>{picker}{!compatible&&<p>当前地图与这次复核的空间版本不同，暂不关联过程位置。</p>}<SpatialView s={spatialTarget} episode={compatible?episode:undefined} site={compatible?site:""} step={step} onSite={onSite} onStep={onStep} open={props.open} wide embedded={props.embedded} mapFile={study?.map} eventTitle={props.title} eventLocation={data?.geoContext||""}/></>;
+  return <>{picker}{!compatible&&<p>当前地图与这次复核的空间版本不同，暂不关联过程位置。</p>}<SpatialView s={spatialTarget} episode={compatible?episode:undefined} site={compatible?site:""} step={step} onSite={onSite} onStep={onStep} open={props.open} wide embedded={props.embedded} mapFile={study?.map} eventTitle={props.title} eventLocation={data?.geoContext||""} caseData={data} run={run}/></>;
  }
  const cur=episode?.steps[step];
  const ids=cur?.relations||[];

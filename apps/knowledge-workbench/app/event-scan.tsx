@@ -21,6 +21,7 @@ import {auditRun,onGraph,reviewDraft} from "../lib/edge-audit";
 import {pointProfile,geoKey} from "../lib/event-geo";
 import {validProfile,type Spatial} from "../lib/spatial";
 import {readProfile} from "./spatial-view";
+import {buildAutoEpisode} from "../lib/spatial-linkage";
 
 function historyFor(owner:string,eventId:string,save?:ChainRun){
  return new Promise<ChainRun[]>((resolve,reject)=>{
@@ -303,6 +304,10 @@ async function scan(){
       for(const t of steps)result.episode.steps.push({...t,...trace,note:[target.file,t.note].filter(Boolean).join(" · ")});
      }catch(e){result.warnings.push("保留基础识链结果 · "+(e as Error).message)}
     }
+   }
+   if(profile&&!result.episode?.steps.length){
+    const autoEp=buildAutoEpisode(profile,undefined,data,result,event.title);
+    if(autoEp)result.episode=autoEp;
    }
    if(result.engine.startsWith("deepseek")){
     setBusy("回查原文、反证与已审知识");

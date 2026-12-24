@@ -8,7 +8,9 @@ import {useLocalFiles} from "./local-files";
 import "./spatial.css";
 import {validateMapPack,type MapPack,type MapPlace} from '../lib/spatial-pack';
 import type {Study} from '../lib/spatial';
-import {bindingForStep,buildEventArrows,featuresForBinding,geometryBounds,preferredStep} from '../lib/spatial-linkage';
+import {bindingForStep,buildAutoEpisode,buildEventArrows,featuresForBinding,geometryBounds,preferredStep} from '../lib/spatial-linkage';
+import type {CaseData} from '../lib/domain';
+import type {ChainRun} from '../lib/event-chain';
 import type {StepMapBinding} from '../lib/spatial-pack';
 import {layoutPlaceLabels} from '../lib/spatial-labels';
 import {
@@ -40,8 +42,8 @@ export async function readProfile(read:ReturnType<typeof useLocalFiles>["read"])
  return s as Spatial;
 }
 export const validatePack=validateMapPack;
-type Props={s:Spatial;episode?:Episode;site:string;onSite:(id:string)=>void;step:number;onStep:(i:number)=>void;open:(id:string)=>void;wide?:boolean;embedded?:Pack;mapFile?:Study['map'];eventTitle?:string;eventLocation?:string};
-export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedded,mapFile,eventTitle,eventLocation}:Props){
+type Props={s:Spatial;episode?:Episode;site:string;onSite:(id:string)=>void;step:number;onStep:(i:number)=>void;open:(id:string)=>void;wide?:boolean;embedded?:Pack;mapFile?:Study['map'];eventTitle?:string;eventLocation?:string;caseData?:CaseData;run?:ChainRun};
+export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedded,mapFile,eventTitle,eventLocation,caseData,run}:Props){
  const general=s.crs==="EPSG:4326";
  const local=useLocalFiles();
  const [pack,setPack]=useState<Pack|undefined>(embedded),[msg,setMsg]=useState(""),[error,setError]=useState(""),[pick,setPick]=useState(""),[on,setOn]=useState(startOn);
@@ -50,9 +52,10 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const [pickedPlace,setPickedPlace]=useState<MapPlace>(),[showPlaces,setShowPlaces]=useState(true),[showArrows,setShowArrows]=useState(true);
  const [showGlobalDem,setShowGlobalDem]=useState(true),[showGlobalTopo,setShowGlobalTopo]=useState(true);
  const [selectedPlaces,setSelectedPlaces]=useState<string[]>([]),[selectedSites,setSelectedSites]=useState<string[]>([]),[selectionNote,setSelectionNote]=useState('');
+ const effectiveEpisode=episode?.steps.length?episode:(general&&(s.sites.length||pack?.places?.length)?buildAutoEpisode(s,pack,caseData,run,eventTitle):episode);
  const orderedPlaces=[...pack?.places||[]].sort((a,b)=>(a.order??100)-(b.order??100));
- const arrowData=buildEventArrows(episode,pack,s);
- const interaction=useRef({episode,step,onStep});interaction.current={episode,step,onStep};
+ const arrowData=buildEventArrows(effectiveEpisode,pack,s);
+ const interaction=useRef({episode:effectiveEpisode,step,onStep});interaction.current={episode:effectiveEpisode,step,onStep};
  const selection=useRef<{features:import('geojson').Feature[];places:string[];sites:string[];camera:import('geojson').Feature[]}>({features:[],places:[],sites:[],camera:[]});
  const mapMode=useRef('core'),showPlaceLabels=useRef(showPlaces);showPlaceLabels.current=showPlaces;
  const showArrowLines=useRef(showArrows);showArrowLines.current=showArrows;
@@ -62,7 +65,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const box=useRef<HTMLDivElement>(null),map=useRef<maplibregl.Map|null>(null),cb=useRef(onSite);
  const layoutLabels=useRef<()=>void>(()=>{});
  cb.current=onSite;
- const active=s.sites.find(v=>v.id===site||selectedSites.includes(v.id)),cur=step>=0?episode?.steps[step]:undefined;
+ const active=s.sites.find(v=>v.id===site||selectedSites.includes(v.id)),cur=step>=0?effectiveEpisode?.steps[step]:undefined;
  const [other,setOther]=useState("S05");
  const compare=general?(s.sites.find(x=>x.id===other&&x.id!==site)?.id||s.sites.find(x=>x.id!==site)?.id||""):other===site?(site==="S04"?"S05":"S04"):other;
  const pair=pairOf(s,site,compare);
@@ -210,6 +213,9 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
     new maplibregl.Marker({element:root,anchor:'center'}).setLngLat(p.xy).addTo(m);
    }
    for(const v of s.sites){
+    // Skip duplicate .geoPin if pack.places already renders a marker at the same spot/name.
+    const dup=(pack?.places||[]).some(p=>p.name===v.name||p.shortName===v.name||Math.hypot(p.xy[0]-v.xy[0],p.xy[1]-v.xy[1])<0.0005);
+    if(dup)continue;
     const tag=document.createElement("button");tag.className="geoPin";tag.dataset.place=v.id;
     tag.textContent=v.name.replace("郑州国家基本","").replace("地铁5号线受困区间","5号线受困区间");
     tag.onclick=e=>{e.stopPropagation();chooseSite(v.id)};
@@ -239,8 +245,8 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  },[showArrows]);
  useEffect(()=>{const m=map.current;if(!m||!box.current?.dataset.ready)return;
   const src=m.getSource('event-arrows') as maplibregl.GeoJSONSource|undefined;
-  src?.setData(buildEventArrows(episode,pack,s).collection);
- },[episode,pack,s.digest]);
+  src?.setData(buildEventArrows(effectiveEpisode,pack,s).collection);
+ },[effectiveEpisode,pack,s.digest]);
  useEffect(()=>{const m=map.current;if(!m||!box.current?.dataset.ready)return;
   const vis=showGlobalDem?'visible':'none';
   for(const id of [GLOBAL_DEM_RELIEF_ID,GLOBAL_DEM_HILLSHADE_ID])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',vis);
@@ -268,10 +274,10 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
    <label className="linkButton">选择 layers.json<input hidden type="file" accept=".json" onChange={e=>{if(e.target.files?.[0])void load(e.target.files[0])}}/></label>
    <div>{msg||local.error}</div></div>}
   {error&&<p role="alert">{error}</p>}
-  {!wide&&episode?.paths&&<div className="geoPaths">
-   {episode.paths.map(p=><div key={p.title}><b>{p.title}</b>{p.indices.map((n,i)=><span key={n}>
+  {!wide&&effectiveEpisode?.paths&&<div className="geoPaths">
+   {effectiveEpisode.paths.map(p=><div key={p.title}><b>{p.title}</b>{p.indices.map((n,i)=><span key={n}>
     {!!i&&<small className={p.joins[i-1]==="时序"?"geoOrder":""}>{p.joins[i-1]} ›</small>}
-    <button aria-pressed={step===n} onClick={()=>onStep(n)}>{episode.steps[n].label}</button>
+    <button aria-pressed={step===n} onClick={()=>onStep(n)}>{effectiveEpisode.steps[n].label}</button>
    </span>)}</div>)}
    {general?<small>“时序”仅表示先后；地图指示箭头表示文献记载的过程顺序/链路方向，不替代水力流向实测。</small>:<small>“时序”仅表示先后。洞口进水至运营区间漫轨的具体路径与传播时间待核。</small>}
   </div>}
@@ -291,16 +297,16 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
      {general?<p>点位直线距离不代表灾时传播路径或设施依赖。</p>:<p>最近轨道段按共享顶点{pair.sharedTrackComponent?"落在同一连通分量":"未检出连通"}。{second.name}为{second.precision}。地面高差与参考点距离不能用于计算隧道水速。</p>}</>}
     </div>}
    </div>
-   {episode&&!!episode.steps.length?<div className="geoTime"><div className="sectionHead"><b>重点过程 · {episode.steps.length} 步</b><small>点击过程，地图联动对应对象</small></div>
-   <input aria-label="过程时间轴" type="range" min="0" max={episode.steps.length-1} value={Math.max(0,step)} onChange={e=>onStep(+e.target.value)}/>
-   <div className="geoList">{episode.steps.map((t,i)=><button key={i} aria-pressed={step===i} data-lane={t.lane} ref={el=>{if(el&&step===i&&el.parentElement){const p=el.parentElement;p.scrollTop=el.offsetTop-p.clientHeight/2}}} onClick={()=>onStep(i)}><time>{t.time||"时刻未列"}</time><span>{t.label}</span></button>)}</div>
+   {effectiveEpisode&&!!effectiveEpisode.steps.length?<div className="geoTime"><div className="sectionHead"><b>重点过程 · {effectiveEpisode.steps.length} 步</b><small>点击过程，地图联动对应对象</small></div>
+   <input aria-label="过程时间轴" type="range" min="0" max={effectiveEpisode.steps.length-1} value={Math.max(0,step)} onChange={e=>onStep(+e.target.value)}/>
+   <div className="geoList">{effectiveEpisode.steps.map((t,i)=><button key={i} aria-pressed={step===i} data-lane={t.lane} ref={el=>{if(el&&step===i&&el.parentElement){const p=el.parentElement;p.scrollTop=el.offsetTop-p.clientHeight/2}}} onClick={()=>onStep(i)}><time>{t.time||"时刻未列"}</time><span>{t.label}</span></button>)}</div>
    {step<0||!cur?<div className="geoReadout">请选择过程。单独查看桥梁、汇流口等空间参照，不会将它们插入时间顺序。</div>:<div className="geoEvidence"><strong>{cur.lane} · {cur.origin||"模型"} · {cur.page}</strong>
     <p>{cur.note}</p><p>{selectionNote||'未登记本条过程的明确地图对应。'}</p>
     <blockquote>{cur.quote}</blockquote>
-    {(cur.sourceId||episode.sourceId)?<button className="linkButton" onClick={()=>open(cur.sourceId||episode.sourceId)}>{cur.file||episode.file} ↗</button>:cur.file||episode.file}
-    <details><summary>空间判据与运行记录</summary><p style={{whiteSpace:"pre-line"}}>{episode.context}</p>{episode.engine} · {episode.date}<br/>{episode.runId}<br/>{cur.hash||episode.hash}</details>
+    {(cur.sourceId||effectiveEpisode.sourceId)?<button className="linkButton" onClick={()=>open(cur.sourceId||effectiveEpisode.sourceId)}>{cur.file||effectiveEpisode.file} ↗</button>:cur.file||effectiveEpisode.file}
+    <details><summary>空间判据与运行记录</summary><p style={{whiteSpace:"pre-line"}}>{effectiveEpisode.context}</p>{effectiveEpisode.engine} · {effectiveEpisode.date}<br/>{effectiveEpisode.runId}<br/>{cur.hash||effectiveEpisode.hash}</details>
    </div>}
-    {episode.outcome&&<details className="geoOutcome"><summary>调查报告中的事故后果 · {episode.outcome.page}</summary><p>{episode.outcome.quote}</p></details>}
+    {effectiveEpisode.outcome&&<details className="geoOutcome"><summary>调查报告中的事故后果 · {effectiveEpisode.outcome.page}</summary><p>{effectiveEpisode.outcome.quote}</p></details>}
    </div>:<div className="geoReadout"><b>{s.sites.length?"参考地点":"全球地形与路网底图"}</b>{s.sites.length?<>{s.sites.map(v=><p key={v.id}><button className="linkButton" onClick={()=>onSite(v.id)}>{v.name}</button> · {v.precision}</p>)}选择地点查看空间条件。</>:<p>本事件尚未登记已核验的站点/村镇坐标或本地 GIS 图层包，当前默认显示高程设色、等高线与路网底图（OpenTopoMap + ArcGIS World Hillshade）。导入已核验的 GeoJSON 点位或连接本地图层包后，将叠加灾害点位与事件指示箭头。</p>}</div>}
   </div>
  </section>

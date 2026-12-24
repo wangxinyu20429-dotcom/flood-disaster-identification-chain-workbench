@@ -1,5 +1,7 @@
 import type {Step,Episode,Spatial} from './spatial';
 import type {MapPack,StepMapBinding} from './spatial-pack';
+import type {CaseData} from './domain';
+import type {ChainRun} from './event-chain';
 const norm=(s:string)=>s.normalize('NFKC').replace(/\s/g,'');
 /** Binding is to evidence identity, never to an ordinal or a guessed keyword. */
 export function bindingForStep(step:Step|undefined,pack:MapPack|undefined){
@@ -93,4 +95,190 @@ export function geometryBounds(features:import('geojson').Feature[]):[[number,nu
  function geom(g:import('geojson').Geometry|null){if(!g)return;if(g.type==='GeometryCollection')g.geometries.forEach(geom);else coords(g.coordinates)}
  features.forEach(f=>geom(f.geometry));if(!points.length)return;
  return [[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1]))],[Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]];
+}
+
+type AnchorItem={id:string;isSite:boolean;name:string;aliases:string[];xy:[number,number]};
+function parseTimeSortKey(t:string):number{
+ const s=(t||'').normalize('NFKC').trim();
+ if(!s)return Number.MAX_SAFE_INTEGER;
+ const full=s.match(/(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:[^\d]{0,4}(\d{1,2})[:：时](\d{1,2})?)?/);
+ if(full)return (+full[1]*1e8)+(+full[2]*1e6)+(+full[3]*1e4)+((+(full[4]??12))*100)+(+(full[5]??0));
+ const md=s.match(/(\d{1,2})[-/月](\d{1,2})日?(?:[^\d]{0,4}(\d{1,2})[:：时](\d{1,2})?)?/);
+ if(md)return (2025*1e8)+(+md[1]*1e6)+(+md[2]*1e4)+((+(md[3]??12))*100)+(+(md[4]??0));
+ const dOnly=s.match(/(\d{1,2})日(?:[^\d]{0,4}(\d{1,2})[:：时](\d{1,2})?)?/);
+ if(dOnly)return (2025*1e8)+(7*1e6)+(+dOnly[1]*1e4)+((+(dOnly[2]??12))*100)+(+(dOnly[3]??0));
+ const hm=s.match(/(\d{1,2})[:：时](\d{1,2})/);
+ if(hm)return (2025*1e8)+(99*1e4)+(+hm[1]*100)+(+hm[2]);
+ return Number.MAX_SAFE_INTEGER-1;
+}
+function laneOf(text:string):string{
+ if(/救援|抢修|抢通|转移|疏散|调度|泄洪|开启|启动|恢复|响应|停运|避险/.test(text))return '运行与处置';
+ if(/遇难|死亡|失联|被困|伤亡|群众|人员|老人|受灾/.test(text))return '人员影响';
+ if(/水库|河道|洪峰|水位|漫溢|溃口|来水|泄流|淹没|水毁|桥梁|道路|堤|管涌|积水/.test(text))return '水流与工程';
+ return '降雨与灾情';
+}
+function collectAnchors(s:Spatial,pack?:MapPack):AnchorItem[]{
+ const out:AnchorItem[]=[];
+ const seen=new Set<string>();
+ for(const p of pack?.places||[]){
+  const names=[p.name,p.shortName||'',...(p.aliases||[])].filter(n=>n&&n.trim().length>=2);
+  if(!names.length)continue;
+  out.push({id:p.id,isSite:false,name:p.shortName||p.name,aliases:names,xy:p.xy});
+  seen.add(norm(p.name));
+ }
+ for(const site of s.sites){
+  const names=[site.name,...(site.aliases||[])].filter(n=>n&&n.trim().length>=2);
+  if(!names.length||seen.has(norm(site.name)))continue;
+  out.push({id:site.id,isSite:true,name:site.name,aliases:names,xy:site.xy});
+ }
+ return out;
+}
+function matchAnchors(text:string,anchors:AnchorItem[]):AnchorItem[]{
+ const hay=norm(text);
+ if(!hay)return [];
+ const hits:Array<{a:AnchorItem;pos:number;len:number}>=[];
+ for(const a of anchors){
+  let bestPos=Infinity,bestLen=0;
+  for(const alias of a.aliases){
+   const needle=norm(alias);
+   if(needle.length<2)continue;
+   const idx=hay.indexOf(needle);
+   if(idx>=0&&(needle.length>bestLen||(needle.length===bestLen&&idx<bestPos))){bestPos=idx;bestLen=needle.length;}
+  }
+  if(bestLen>0)hits.push({a,pos:bestPos,len:bestLen});
+ }
+ return hits.sort((x,y)=>x.pos-y.pos||y.len-x.len).map(x=>x.a);
+}
+function siteIdForAnchor(a:AnchorItem,s:Spatial):string{
+ if(a.isSite)return a.id;
+ const byCoord=s.sites.find(x=>Math.hypot(x.xy[0]-a.xy[0],x.xy[1]-a.xy[1])<0.002);
+ if(byCoord)return byCoord.id;
+ const byName=s.sites.find(x=>norm(x.name)===norm(a.name)||a.aliases.some(al=>norm(x.name)===norm(al)));
+ return byName?.id||'';
+}
+/** Automatically derive map timeline steps and directional event paths from existing run or archived case records. */
+export function buildAutoEpisode(s:Spatial,pack:MapPack|undefined,data?:CaseData,run?:ChainRun,title=""):Episode|undefined{
+ const anchors=collectAnchors(s,pack);
+ if(!anchors.length)return undefined;
+ const rawSteps:(Step&{sortKey:number;anchorId:string;isLink?:boolean;fromAnchor?:string;toAnchor?:string})[]=[];
+ const seen=new Set<string>();
+ const add=(entry:{time:string;label:string;quote:string;page:string;sourceId?:string;file?:string;hash?:string;origin?:string;fromText?:string;toText?:string})=>{
+  const full=[entry.fromText||'',entry.toText||'',entry.label,entry.quote].join(' ');
+  const hitList=matchAnchors(full,anchors);
+  if(!hitList.length)return;
+  const fromHits=entry.fromText?matchAnchors(entry.fromText,anchors):[];
+  const toHits=entry.toText?matchAnchors(entry.toText,anchors):[];
+  const primary=(toHits[0]||fromHits[0]||hitList[0]);
+  const cleanLabel=entry.label.replace(/\s+/g,' ').trim().slice(0,56);
+  if(cleanLabel.length<4)return;
+  const dedupKey=JSON.stringify([primary.id,entry.time,cleanLabel.slice(0,22)]);
+  if(seen.has(dedupKey))return;
+  seen.add(dedupKey);
+  const cross=fromHits[0]&&toHits[0]&&fromHits[0].id!==toHits[0].id;
+  rawSteps.push({
+   time:(entry.time||'').trim().slice(0,32),
+   label:cleanLabel,
+   site:siteIdForAnchor(primary,s),
+   page:entry.page||'',
+   quote:entry.quote||cleanLabel,
+   lane:laneOf(cleanLabel+' '+(entry.quote||'')),
+   sourceId:entry.sourceId||'',
+   file:entry.file||'',
+   hash:entry.hash||'',
+   origin:entry.origin||'自动匹配',
+   note:`自动定位至「${primary.name}」${cross?`（链路跨地点：${fromHits[0].name} → ${toHits[0].name}）`:''}`,
+   sortKey:parseTimeSortKey(entry.time),
+   anchorId:primary.id,
+   ...(cross?{isLink:true,fromAnchor:fromHits[0].id,toAnchor:toHits[0].id}:{}),
+  });
+ };
+
+ const objMap=new Map((data?.objects||[]).map(o=>[o.id,o.name]));
+ if(run?.results?.length){
+  for(const r of run.results){
+   if(r.kind==='check')continue;
+   const src=run.inputs[r.source];
+   const lbl=r.kind==='link'?`${r.fromZh||r.from} → ${r.toZh||r.to}`:[r.fromZh||r.from,r.toZh||r.to].filter(Boolean).join('：');
+   add({time:r.time,label:lbl,quote:r.quote,page:r.page,sourceId:src?.sourceId,file:src?.file,hash:src?.hash,origin:run.engine,fromText:r.fromZh||r.from,toText:r.toZh||r.to});
+  }
+ }else if(data?.reviewedNetwork?.relations?.length){
+  for(const rel of data.reviewedNetwork.relations){
+   if(rel.decision==='明确否定'||rel.decision==='移出主图')continue;
+   const ref=rel.refs?.[0],src=ref?data.reviewedNetwork.sources[ref[0]]:undefined;
+   const f=rel.inputs.join('、'),t=rel.outputs.join('、');
+   add({time:rel.time,label:`${f} → ${t}`,quote:ref?.[2]||rel.original||'',page:ref?.[1]||'',sourceId:src?.sourceId,file:src?.file,hash:src?.hash,origin:data.reviewedNetwork.engine,fromText:f,toText:t});
+  }
+ }else if(data){
+  for(const l of data.links||[]){
+   const f=objMap.get(l.from)||l.from,t=objMap.get(l.to)||l.to;
+   add({time:(l as any).reportedTime||'',label:`${f} → ${t}`,quote:(l as any).originalQuote||l.quote||'',page:(l as any).page||'',sourceId:l.sourceId,file:(l as any).sourceFile||'',hash:(l as any).sourceSha256||'',origin:(l as any).engine||'档案关系',fromText:f,toText:t});
+  }
+  for(const e of data.events||[]){
+   const nm=objMap.get(e.object)||(e as any).subject||'';
+   add({time:e.time||'',label:[nm,e.state].filter(Boolean).join('：'),quote:(e as any).originalQuote||e.quote||'',page:(e as any).page||'',sourceId:e.sourceId,file:(e as any).sourceFile||'',hash:(e as any).sourceSha256||'',origin:(e as any).engine||'档案事件',fromText:nm,toText:e.state});
+  }
+ }
+
+ if(!rawSteps.length)return undefined;
+ // Ensure broad geographic coverage: pick up to 3 best steps per anchor (dated first), capped at 24 steps.
+ rawSteps.sort((a,b)=>a.sortKey-b.sortKey||Number(!!b.isLink)-Number(!!a.isLink));
+ const byAnchor=new Map<string,number>();
+ const picked=rawSteps.filter(st=>{
+  const c=byAnchor.get(st.anchorId)||0;
+  if(c>=3)return false;
+  byAnchor.set(st.anchorId,c+1);
+  return true;
+ }).slice(0,24);
+
+ // Build directional arrow paths across distinct located anchors (preferring one chronological chain + explicit cross-site links).
+ const seqIndices:number[]=[],seqJoins:string[]=[];
+ let lastAnchor='';
+ picked.forEach((st,i)=>{
+  if(st.site&&st.anchorId!==lastAnchor){
+   seqIndices.push(i);
+   if(seqIndices.length>1)seqJoins.push(st.time?'时序':'过程顺序');
+   lastAnchor=st.anchorId;
+  }
+ });
+ const paths:NonNullable<Episode['paths']>=[];
+ if(seqIndices.length>=2)paths.push({title:'事件过程顺序',indices:seqIndices,joins:seqJoins});
+
+ // Also ensure every distinct located cross-site link pair renders cleanly even when not consecutive in time.
+ const seenPair=new Set<string>();
+ const extraArrows:{from:string;to:string;label:string}[]=[];
+ for(const st of picked){
+  if(st.isLink&&st.fromAnchor&&st.toAnchor){
+   const k=st.fromAnchor+'->'+st.toAnchor;
+   if(!seenPair.has(k)){seenPair.add(k);extraArrows.push({from:st.fromAnchor,to:st.toAnchor,label:st.label});}
+  }
+ }
+ // Store cross-site anchor coords as synthetic 2-step note? Better: attach siteIds via anchor lookup in buildEventArrows using step.site!
+ const steps:Step[]=picked.map(({sortKey:_s,anchorId:_a,isLink:_i,fromAnchor:_f,toAnchor:_t,...rest})=>rest);
+ // Ensure every verified cross-site link renders its exact A -> B arrow even when A lacked a standalone state record.
+ for(const ea of extraArrows){
+  const a=anchors.find(x=>x.id===ea.from),b=anchors.find(x=>x.id===ea.to);
+  if(!a||!b)continue;
+  const sa=siteIdForAnchor(a,s),sb=siteIdForAnchor(b,s);
+  if(!sa||!sb||sa===sb)continue;
+  let ia=steps.findIndex(x=>x.site===sa),ib=steps.findIndex(x=>x.site===sb);
+  const srcStep=picked.find(p=>p.isLink&&p.fromAnchor===ea.from&&p.toAnchor===ea.to);
+  if(ia<0&&srcStep){ia=steps.length;steps.push({time:srcStep.time,label:ea.label.split('→')[0]?.trim()||a.name,site:sa,page:srcStep.page,quote:srcStep.quote,lane:'降雨与灾情',sourceId:srcStep.sourceId,file:srcStep.file,hash:srcStep.hash,origin:srcStep.origin,note:`链路起点「${a.name}」`});}
+  if(ib<0&&srcStep){ib=steps.length;steps.push({time:srcStep.time,label:ea.label.split('→')[1]?.trim()||b.name,site:sb,page:srcStep.page,quote:srcStep.quote,lane:'水流与工程',sourceId:srcStep.sourceId,file:srcStep.file,hash:srcStep.hash,origin:srcStep.origin,note:`链路终点「${b.name}」`});}
+  if(ia>=0&&ib>=0&&ia!==ib&&!paths.some(p=>p.indices.includes(ia)&&p.indices.includes(ib))){
+   paths.push({title:'跨地点链路',indices:[ia,ib],joins:['链路指向']});
+  }
+ }
+ return {
+  focus:(title||'事件过程').slice(0,40),
+  steps,
+  paths:paths.length?paths:undefined,
+  sourceId:steps[0].sourceId||'',
+  file:steps[0].file||'',
+  hash:steps[0].hash||'',
+  engine:run?.engine||data?.reviewedNetwork?.engine||'auto-spatial-link/1.0',
+  date:run?.date||new Date().toISOString(),
+  digest:s.digest,
+  runId:run?.id||data?.reviewedNetwork?.runId||'',
+  context:'自动从已识链记录匹配核验地点生成；箭头表示记录的过程顺序或跨地点链路，不替代水力流向实测。',
+ };
 }
