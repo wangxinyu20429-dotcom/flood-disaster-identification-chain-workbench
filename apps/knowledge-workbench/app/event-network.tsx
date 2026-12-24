@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Download,Maximize2,Minus,Plus,Search} from "lucide-react";
-import {buildNetworks,networkRecords,integrateRecords,reviewedRecords,type Network,type RecordEdge} from "../lib/process-network";
+import {buildNetworks,networkRecords,integrateRecords,reviewedRecords,unifyIntoMasterChain,type Network,type RecordEdge} from "../lib/process-network";
 import type {CaseData} from "../lib/domain";
 import type {ChainRun} from "../lib/event-chain";
 import "./event-network.css";
@@ -13,7 +13,7 @@ import type {Episode,Spatial} from "../lib/spatial";
 const colors=["#357da9","#329789","#cf693c","#8364ac","#14655f"];
 const roles=["灾害过程","环境与管理","设施与影响","响应与调度","关系组"];
 const undirected=(kind:string)=>/同场记录|空间条件|过程关联/.test(kind);
-const contextual=(kind:string)=>/待辨别|关联|时序|同场|空间条件|文献解释/.test(kind);
+const contextual=(kind:string)=>/待辨别|关联|时序|同场|空间条件|文献解释|总链归属/.test(kind);
 const lines=(s:string)=>{
  const chars=Array.from(s),n=/[一-龥]/.test(s)?12:22;
  const rows=[chars.slice(0,n).join("")];
@@ -127,7 +127,7 @@ export default function EventNetwork(props:Props){
  const [topic,selectTopic]=useState("");
  const [step,setStep]=useState(-1);
  const [site,selectSite]=useState("");
- const [pending,setPending]=useState(false),[direct,setDirect]=useState(false);
+ const [pending,setPending]=useState(true),[direct,setDirect]=useState(false),[unified,setUnified]=useState(true);
  const raw=useMemo(()=>networkRecords(data,run),[data,run]);
  const rows=useMemo(()=>review?reviewedRecords(review):[],[review]);
  const curated=!!review;
@@ -146,7 +146,8 @@ export default function EventNetwork(props:Props){
  const topics=[...new Set(rows.map(r=>r.topic).filter(Boolean))];
  const isPending=(r:RecordEdge)=>/待辨别|文献解释/.test(r.kind);
  const shown=rows.filter(r=>!topic||topic===r.topic);
- const records=review?shown.filter(r=>onGraph(review.relations[r.index-1])).filter(r=>direct?!contextual(r.kind):pending||!isPending(r)):integrateRecords(raw,run?.eventId||data?.catalogueKey||"");
+ const baseRecords=review?shown.filter(r=>onGraph(review.relations[r.index-1])).filter(r=>direct?!contextual(r.kind):pending||!isPending(r)):integrateRecords(raw,run?.eventId||data?.catalogueKey||"");
+ const records=unified&&!topic&&!direct?unifyIntoMasterChain(baseRecords,review?.relations.some(r=>r.inputs.includes("郑州极端暴雨"))?"郑州极端暴雨":"极端暴雨"):baseRecords;
  function onStep(i:number){
   if(i<0){setStep(-1);selectSite('');return}
   const t=episode?.steps[i];if(!t)return;
@@ -181,7 +182,11 @@ export default function EventNetwork(props:Props){
  {picker}
  {review&&<div className="netOptions"><small>{review.engine} · {new Date(review.checkedAt).toLocaleDateString()} · 基于档案 v{review.baseVersion} · 未经专家审定</small>
  <label><input type="checkbox" checked={direct} onChange={e=>{setDirect(e.target.checked);setStep(-1)}}/> 仅看直接作用</label>
+ {!direct&&!topic&&<label><input type="checkbox" checked={unified} onChange={e=>{setUnified(e.target.checked);setStep(-1)}}/> 合并到总链（根本致灾驱动）</label>}
  {!direct&&shown.some(isPending)&&<label><input type="checkbox" checked={pending} onChange={e=>{setPending(e.target.checked);setStep(-1)}}/> 包含风险、文献解释和条件待核（{shown.filter(isPending).length}）</label>}</div>}
+ {!review&&<div className="netOptions">
+ <label><input type="checkbox" checked={direct} onChange={e=>{setDirect(e.target.checked);setStep(-1)}}/> 仅看直接作用</label>
+ {!direct&&<label><input type="checkbox" checked={unified} onChange={e=>{setUnified(e.target.checked);setStep(-1)}}/> 合并到总链（根本致灾驱动）</label>}</div>}
  {review&&<AuditList key={topic} review={review} topic={topic} open={props.open}/>}
  {episode&&!!episode.steps.length&&<section className="netSequence">
  <div className="sectionHead"><b>{episode.focus} · {episode.steps.length} 步</b><small>点击步骤核对原句，排列顺序不代表因果</small></div>
@@ -193,7 +198,7 @@ export default function EventNetwork(props:Props){
  </>;
 }
 function NetworkView({records,run,open,title,curated,selectedIds}:Props&{selectedIds:number[];records:RecordEdge[];curated:boolean}){
- const [overview,setOverview]=useState(curated||selectedIds.length>0);
+ const [overview,setOverview]=useState(true);
  const [search,setSearch]=useState(""),[index,setIndex]=useState(0);
  const groups=useMemo(()=>buildNetworks(records),[records]);
  const query=search.trim().toLowerCase();
@@ -216,7 +221,7 @@ function NetworkView({records,run,open,title,curated,selectedIds}:Props&{selecte
  return <section className="panel netPanel">
  <div className="sectionHead"><div><h3>灾害链路图</h3><p className="compactMeta">{run?"运行预览 · "+run.engine:"事件档案"}　{records.length} 条关系 · {records.filter(r=>!contextual(r.kind)).length} 条实线关系 · {records.filter(r=>contextual(r.kind)).length} 条虚线关系</p></div>
  <label className="netSearch"><Search size={16}/><input aria-label="搜索链路图" value={search} placeholder="搜索节点、原句或文件" onChange={e=>{setSearch(e.target.value);setIndex(0)}}/></label></div>
- <p className="compactMeta">{query&&<strong>命中 {hits.length} 条关系　</strong>}{curated?"主图展示作用与响应，紫线标出响应。":"本图为未逐条复核的历史或规则预览。"}{records.some(r=>contextual(r.kind))&&"虚线表示时序、背景或待核判断。"}点击连线核对原句。</p>
+ <p className="compactMeta">{query&&<strong>命中 {hits.length} 条关系　</strong>}{curated?"主图展示作用与响应，紫线标出响应。":"本图为未逐条复核的历史或规则预览。"}{records.some(r=>contextual(r.kind))&&"虚线表示同场总链归属、时序、背景或待核判断（不冒充直接单点因果）。"}点击连线核对原句。</p>
  {current?<><div className="netOptions">
  {list.length>1&&<><button aria-pressed={overview} onClick={()=>setOverview(!overview)}>{overview?"返回分组":"查看全图"}</button>
  <button disabled={!index||overview} onClick={()=>setIndex(index-1)}>上一组</button>

@@ -14,8 +14,8 @@ export function factorContext(quote:string,cue:string,count:number,scope?:unknow
 }
 // Exact phrases only. A local asset or service state is never inferred from a city name.
 const equivalents=[
- ["极端暴雨","极端强降雨","特大暴雨","extreme rainstorm","extreme rainfall"],
- ["城市内涝","urban inundation","urban waterlogging"],
+ ["极端暴雨","极端强降雨","特大暴雨","罕见持续强降水","罕见持续强降雨","破纪录极端降雨","严重暴雨","极端降雨","短时强降水","强降雨","强降水","大雨","extreme rainstorm","extreme rainfall","heavy rainfall","heavy rainstorm","intense rainstorms"],
+ ["城市内涝","严重城市内涝","urban inundation","urban waterlogging"],
  ["地铁5号线","地铁五号线","地铁 5 号线","metro line 5","subway line 5"],
  ["道路断行","道路通行中断","road closure"],
  ["供电中断","电力供应中断","power outage","power supply interruption"],
@@ -26,13 +26,14 @@ export function canonical(label:string,event:string){
  const clean=label.normalize("NFKC").trim().replace(/\s+/g," ").replace(/(?<=[一-龥]) (?=[一-龥])/g,"");
  const same=(a:string)=>a.toLowerCase()===clean.toLowerCase();
  const sets=event==="zhengzhou720"?[
-  ["郑州市区严重内涝","郑州市区出现严重内涝","郑州城区严重内涝","severe urban flooding in zhengzhou"],
+  ["郑州市区严重内涝","郑州市区出现严重内涝","郑州城区严重内涝","郑州严重城市内涝及人员伤亡","severe urban flooding in zhengzhou"],
+  ["郑州极端暴雨","郑州等地特大暴雨","“7.20” extreme rainstorm","7.20 extreme rainstorm"],
   ["郑州地铁5号线","郑州地铁五号线","地铁5号线","地铁五号线","metro line 5","subway line 5","Zhengzhou Metro Line 5","Zhengzhou subway line 5"],
-  ["五龙口停车场挡水围墙被冲毁","五龙口停车场挡水围墙被冲倒"],
+  ["五龙口停车场挡水围墙被冲毁","五龙口停车场挡水围墙被冲倒","五龙口洞口挡水围墙被冲倒"],
   ["郭家咀水库漫坝","郭家咀水库发生漫坝","郭家咀水库漫坝重大险情"],
   ["京广快速路北隧道","京广北隧道","郑州京广快速路北隧道"],
   ["常庄水库","贾峪河常庄水库","Changzhuang Reservoir"],
-  ["五龙口停车场及周边区域严重积水","郑州地铁5号线五龙口停车场及其周边区域严重积水"],
+  ["五龙口停车场及周边区域严重积水","郑州地铁5号线五龙口停车场及其周边区域严重积水","五龙口停车场严重积水"],
   ["王宗店村洪峰水位抬高近2米","抬高王宗店村洪峰水位近2米"],
   ["郑州国家气象站","郑州国家级气象观测站"]
  ]:[];

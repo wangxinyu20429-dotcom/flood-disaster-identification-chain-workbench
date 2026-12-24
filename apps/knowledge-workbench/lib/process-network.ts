@@ -49,7 +49,13 @@ export function reviewedRecords(review:ReviewedNetwork):RecordEdge[]{
    process:{inputs:r.inputs,outputs:r.outputs,logic:r.role==="共同作用"?"joint":"unknown"}};
  });
 }
+const rootHazardRe=/^(?:[\u4e00-\u9fff]{0,6}(?:等地|市|县|区)?)?(?:“?[\d.·\-]+”?\s*)?(?:破纪录|罕见|持续|极端|特大|严重|短时|强|大)?(?:暴雨|强?降雨|强?降水|台风|风暴潮)(?:天气|过程)?$|^(?:“?[\d.·\-]+”?\s*)?(?:record-breaking|extreme|heavy|intense|severe)?\s*(?:rainstorm|rainfall|precipitation|storm)$/i;
+export function isRootHazardLabel(s:string){
+ const clean=norm(s);
+ return clean.length>=2&&clean.length<=24&&rootHazardRe.test(clean);
+}
 // Join only a shared state in a compatible episode. Never generate an A→C shortcut.
+// Root meteorological hazards (e.g. 极端暴雨) merge within the same event so downstream branches share one trunk.
 export function integrateRecords(rows:RecordEdge[],event:string){
  const result=new Map<string,RecordEdge>();
  for(const r of rows){
@@ -76,6 +82,62 @@ export function integrateRecords(rows:RecordEdge[],event:string){
  }
  return [...result.values()];
 }
+// Connect disconnected sub-chains of the same flood event to the single event root hazard
+// using an explicit dashed contextual edge (never disguised as verified direct causation).
+export function unifyIntoMasterChain(rows:RecordEdge[],fallbackRoot="极端暴雨"):RecordEdge[]{
+ if(rows.length<=1)return rows;
+ const out=[...rows];
+ const rootCounts=new Map<string,number>();
+ const allLeft=new Set<string>(),allRight=new Set<string>();
+ const adj=new Map<string,Set<string>>();
+ const addNode=(s:string)=>{if(!adj.has(s))adj.set(s,new Set());};
+ for(const r of rows){
+  for(const l of r.left){addNode(l);allLeft.add(l);if(isRootHazardLabel(l))rootCounts.set(l,(rootCounts.get(l)||0)+1);}
+  for(const ri of r.right){addNode(ri);allRight.add(ri);}
+  for(const l of r.left)for(const ri of r.right){adj.get(l)!.add(ri);adj.get(ri)!.add(l);}
+ }
+ let root=[...rootCounts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||"";
+ if(!root)root=fallbackRoot;
+ if(!adj.has(root))addNode(root);
+ // Compute components under current edges
+ const seen=new Set<string>();
+ const queue=[root];seen.add(root);
+ while(queue.length){
+  const cur=queue.shift()!;
+  for(const nxt of adj.get(cur)||[])if(!seen.has(nxt)){seen.add(nxt);queue.push(nxt);}
+ }
+ let syntheticIdx=100000;
+ for(const node of [...adj.keys()]){
+  if(seen.has(node))continue;
+  // BFS this disconnected component
+  const comp:string[]=[node];seen.add(node);
+  for(let i=0;i<comp.length;i++){
+   for(const nxt of adj.get(comp[i])||[])if(!seen.has(nxt)){seen.add(nxt);comp.push(nxt);}
+  }
+  // Prefer component roots (nodes with no incoming edge from within the component)
+  const compSet=new Set(comp);
+  const compIncoming=new Set<string>();
+  for(const r of rows){
+   if(r.left.some(x=>compSet.has(x)))for(const ri of r.right)if(compSet.has(ri))compIncoming.add(ri);
+  }
+  const heads=comp.filter(n=>!compIncoming.has(n));
+  const anchors=(heads.length?heads:[comp[0]]).filter(h=>h!==root);
+  // Prefer a single meteorological/upstream anchor per sub-chain to avoid cluttering the root hub
+  const chosen=anchors.sort((a,b)=>Number(isRootHazardLabel(b))-Number(isRootHazardLabel(a))||Number(!allRight.has(b))-Number(!allRight.has(a))).slice(0,2);
+  for(const target of chosen){
+   out.push({
+    index:syntheticIdx++,
+    left:[root],
+    right:[target],
+    kind:"同场总链归属",
+    topic:"总链归属",
+    note:"同场洪涝灾害总链归属（背景关联，非已证实的单点直接因果）",
+    link:{from:root,to:target,type:"同场总链归属",quote:`同场事件内「${target}」与根本致灾驱动「${root}」并入总链视图展示；具体直接因果以子链内实线箭头及原句为准。`,sourceId:""},
+   });
+  }
+ }
+ return out;
+}
 const ambiguous=/^(?:供电中断|道路断行|基站退服|溢洪道堵塞|城市内涝|极端暴雨|暴雨|降雨|山洪|洪涝|滑坡|内涝|道路积水|设备停运|通信中断|桥梁受损|河流洪水|水位上涨|受灾|列车迫停|人员被困|停水|断电|停运|失联)$/;
 function category(s:string){
  if(/受阻|不及时|不力|失误|失联|无法|故障|失电|被困|滞留|死亡|受威胁/.test(s))return 2;
@@ -90,14 +152,29 @@ export function buildNetworks(records:RecordEdge[]){
   if(!vertices.has(key)){vertices.set(key,{id:key,name,category:categoryId,x:0,y:0});connections.set(key,new Set())}
   return key;
  };
- for(const r of records){
+ const firstVertexByLabel=new Map<string,string>();
+ const ordered=[...records.filter(r=>r.kind!=="同场总链归属"),...records.filter(r=>r.kind==="同场总链归属")];
+ for(const r of ordered){
   const {link,process,kind}=r;
   const isolated=!r.topic&&(kind==="风险或待辨别"||kind==="过程关联");
-  // Same-event, exact label joins only. Never merge an unlocated generic state across excerpts.
+  // Same-event, exact label joins for reviewed edges and shared meteorological root hazards.
+  // Never merge an unlocated ambiguous downstream state across excerpts.
   const id=(s:string)=>{
-   const noPlace=r.scopeKey?.startsWith('["",');
-   const isolate=r.scopeKey?(isolated||noPlace&&(generic.test(s)||ambiguous.test(s))):!r.topic&&generic.test(s);
-   return vertex(JSON.stringify([s,isolated?kind:"",r.scopeKey,isolate?[link.sourceId,link.page,link.quote]:null]),s,category(s));
+   if(r.kind==="同场总链归属"){
+    const hit=firstVertexByLabel.get(s);
+    if(hit)return hit;
+    return vertex(JSON.stringify([s,"shared-node"]),s,category(s));
+   }
+   let key:string;
+   if(isRootHazardLabel(s)||r.topic)key=JSON.stringify([s,"shared-node"]);
+   else{
+    const noPlace=r.scopeKey?.startsWith('["",');
+    const isolate=r.scopeKey?(isolated||noPlace&&(generic.test(s)||ambiguous.test(s))):!r.topic&&generic.test(s);
+    key=JSON.stringify([s,isolated?kind:"",r.scopeKey,isolate?[link.sourceId,link.page,link.quote]:null]);
+   }
+   const v=vertex(key,s,category(s));
+   if(!firstVertexByLabel.has(s))firstVertexByLabel.set(s,v);
+   return v;
   };
   const edge=(from:string,to:string)=>{
    const k=JSON.stringify([from,to,kind]);
