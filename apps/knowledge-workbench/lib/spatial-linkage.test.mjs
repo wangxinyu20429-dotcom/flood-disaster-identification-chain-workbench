@@ -29,6 +29,7 @@ test('buildAutoEpisode derives chronological timeline steps and directional map 
     events: [
       { id: 'e1', object: '', subject: '密云水库', time: '7月27日03时', state: '入库洪峰6550m³/s', sourceId: 's1', quote: '7月27日03时密云水库入库洪峰6550立方米/秒。' },
       { id: 'e2', object: '', subject: '琉璃庙镇', time: '7月26日22时', state: '道路中断', sourceId: 's2', quote: '7月26日22时琉璃庙镇出现强降雨导致道路中断。' },
+      { id: 'e3', object: '', subject: '太师屯镇', time: '6时30分', state: '积水0.89米', sourceId: 's4', quote: '6时30分太师屯镇积水0.89米。' },
     ],
     links: [
       { from: '太师屯镇暴雨山洪', to: '密云水库入库激增', type: '导致', sourceId: 's3', quote: '太师屯镇暴雨山洪导致密云水库入库激增。', reportedTime: '7月28日08时' },
@@ -38,13 +39,15 @@ test('buildAutoEpisode derives chronological timeline steps and directional map 
   const ep = buildAutoEpisode(s, undefined, data, undefined, '测试事件');
   assert.ok(ep, 'should build episode');
   assert.equal(ep.steps.length, 4);
-  // Ordered chronologically: 7月26日 -> 7月27日 -> 7月28日, plus synthetic origin anchor P2 for cross-site arrow
+  // Ordered chronologically: 7月26日 -> 7月27日 -> 7月28日, undated clock-only "6时30分" sorts AFTER full dates!
   assert.equal(ep.steps[0].site, 'P3');
   assert.equal(ep.steps[1].site, 'P1');
-  assert.equal(ep.steps[3].site, 'P2');
+  assert.equal(ep.steps[2].time, '7月28日08时');
+  assert.equal(ep.steps[3].time, '6时30分');
   assert.ok(ep.paths && ep.paths.length >= 1, 'should include directional paths');
 
   const arrows = buildEventArrows(ep, undefined, s);
   assert.ok(arrows.collection.features.length >= 2, `Expected >=2 arrows, got ${arrows.collection.features.length}`);
-  assert.ok(arrows.legend.length >= 1);
+  assert.ok(arrows.collection.features.length <= 12, 'arrows must stay concise and non-spaghetti');
+  assert.ok(arrows.legend.some(l => l.group === '跨地点链路'));
 });

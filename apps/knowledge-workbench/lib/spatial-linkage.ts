@@ -68,7 +68,8 @@ export function buildEventArrows(episode:Episode|undefined,pack:MapPack|undefine
  }
  if(episode?.paths?.length){
   episode.paths.forEach((p,pathIdx)=>{
-   const color=ARROW_COLORS[pathIdx%ARROW_COLORS.length];
+   const isLink=p.title==='跨地点链路';
+   const color=isLink?'#c92a2a':(p.title==='关键时序主干'?'#0f766e':ARROW_COLORS[pathIdx%ARROW_COLORS.length]);
    const bendSign=pathIdx%2===0?1:-1;
    let prev:{idx:number;xy:[number,number];label:string}|undefined;
    for(let i=0;i<p.indices.length;i++){
@@ -79,7 +80,7 @@ export function buildEventArrows(episode:Episode|undefined,pack:MapPack|undefine
      const len=Math.hypot(xy[0]-prev.xy[0],xy[1]-prev.xy[1]);
      if(len>=0.0008){
       const join=p.joins?.[i-1]||'过程顺序';
-      features.push({type:'Feature',geometry:{type:'LineString',coordinates:curvedSegment(prev.xy,xy,bendSign*0.13)},properties:{group:p.title,join,fromLabel:prev.label,toLabel:step.label,label:`${prev.label} → ${step.label}`,color,stepFrom:prev.idx,stepTo:idx,pathIdx}});
+      features.push({type:'Feature',geometry:{type:'LineString',coordinates:curvedSegment(prev.xy,xy,bendSign*(isLink?0.12:0.09))},properties:{group:p.title,join,fromLabel:prev.label,toLabel:step.label,label:`${prev.label} → ${step.label}`,color,stepFrom:prev.idx,stepTo:idx,pathIdx,isSeq:isLink?0:1}});
       bump(p.title,color);
      }
     }
@@ -107,8 +108,9 @@ function parseTimeSortKey(t:string):number{
  if(md)return (2025*1e8)+(+md[1]*1e6)+(+md[2]*1e4)+((+(md[3]??12))*100)+(+(md[4]??0));
  const dOnly=s.match(/(\d{1,2})日(?:[^\d]{0,4}(\d{1,2})[:：时](\d{1,2})?)?/);
  if(dOnly)return (2025*1e8)+(7*1e6)+(+dOnly[1]*1e4)+((+(dOnly[2]??12))*100)+(+(dOnly[3]??0));
+ // Undated clock-only times (e.g. "6时30分") must sort AFTER full dates, never before July 26!
  const hm=s.match(/(\d{1,2})[:：时](\d{1,2})/);
- if(hm)return (2025*1e8)+(99*1e4)+(+hm[1]*100)+(+hm[2]);
+ if(hm)return (2099*1e8)+(1*1e6)+(1*1e4)+(+hm[1]*100)+(+hm[2]);
  return Number.MAX_SAFE_INTEGER-1;
 }
 function laneOf(text:string):string{
@@ -230,20 +232,9 @@ export function buildAutoEpisode(s:Spatial,pack:MapPack|undefined,data?:CaseData
   return true;
  }).slice(0,24);
 
- // Build directional arrow paths across distinct located anchors (preferring one chronological chain + explicit cross-site links).
- const seqIndices:number[]=[],seqJoins:string[]=[];
- let lastAnchor='';
- picked.forEach((st,i)=>{
-  if(st.site&&st.anchorId!==lastAnchor){
-   seqIndices.push(i);
-   if(seqIndices.length>1)seqJoins.push(st.time?'时序':'过程顺序');
-   lastAnchor=st.anchorId;
-  }
- });
- const paths:NonNullable<Episode['paths']>=[];
- if(seqIndices.length>=2)paths.push({title:'事件过程顺序',indices:seqIndices,joins:seqJoins});
-
- // Also ensure every distinct located cross-site link pair renders cleanly even when not consecutive in time.
+ // Keep map arrows crisp and non-spaghetti:
+ // 1. Always show deduplicated explicit cross-site causal links (A -> B).
+ // 2. Only when few cross-site links exist, draw a concise, non-repeating backbone (max 6 edges, no ping-pong).
  const seenPair=new Set<string>();
  const extraArrows:{from:string;to:string;label:string}[]=[];
  for(const st of picked){
@@ -252,10 +243,10 @@ export function buildAutoEpisode(s:Spatial,pack:MapPack|undefined,data?:CaseData
    if(!seenPair.has(k)){seenPair.add(k);extraArrows.push({from:st.fromAnchor,to:st.toAnchor,label:st.label});}
   }
  }
- // Store cross-site anchor coords as synthetic 2-step note? Better: attach siteIds via anchor lookup in buildEventArrows using step.site!
+ const paths:NonNullable<Episode['paths']>=[];
  const steps:Step[]=picked.map(({sortKey:_s,anchorId:_a,isLink:_i,fromAnchor:_f,toAnchor:_t,...rest})=>rest);
- // Ensure every verified cross-site link renders its exact A -> B arrow even when A lacked a standalone state record.
- for(const ea of extraArrows){
+ // First emit explicit cross-site causal link arrows (each pair deduplicated)
+ for(const ea of extraArrows.slice(0,10)){
   const a=anchors.find(x=>x.id===ea.from),b=anchors.find(x=>x.id===ea.to);
   if(!a||!b)continue;
   const sa=siteIdForAnchor(a,s),sb=siteIdForAnchor(b,s);
@@ -264,9 +255,22 @@ export function buildAutoEpisode(s:Spatial,pack:MapPack|undefined,data?:CaseData
   const srcStep=picked.find(p=>p.isLink&&p.fromAnchor===ea.from&&p.toAnchor===ea.to);
   if(ia<0&&srcStep){ia=steps.length;steps.push({time:srcStep.time,label:ea.label.split('→')[0]?.trim()||a.name,site:sa,page:srcStep.page,quote:srcStep.quote,lane:'降雨与灾情',sourceId:srcStep.sourceId,file:srcStep.file,hash:srcStep.hash,origin:srcStep.origin,note:`链路起点「${a.name}」`});}
   if(ib<0&&srcStep){ib=steps.length;steps.push({time:srcStep.time,label:ea.label.split('→')[1]?.trim()||b.name,site:sb,page:srcStep.page,quote:srcStep.quote,lane:'水流与工程',sourceId:srcStep.sourceId,file:srcStep.file,hash:srcStep.hash,origin:srcStep.origin,note:`链路终点「${b.name}」`});}
-  if(ia>=0&&ib>=0&&ia!==ib&&!paths.some(p=>p.indices.includes(ia)&&p.indices.includes(ib))){
+  if(ia>=0&&ib>=0&&ia!==ib){
    paths.push({title:'跨地点链路',indices:[ia,ib],joins:['链路指向']});
   }
+ }
+ // Only draw a short chronological backbone when explicit cross-site links are fewer than 3 (avoids 18-arrow bird's nest!).
+ if(paths.length<3){
+  const visited=new Set<string>(),seqIndices:number[]=[],seqJoins:string[]=[];
+  picked.forEach((st,i)=>{
+   if(!st.site||visited.has(st.anchorId)||seqIndices.length>=6)return;
+   // Only chain dated events so undated entries don't jump randomly across counties.
+   if(st.sortKey>=2099*1e8&&seqIndices.length>=2)return;
+   visited.add(st.anchorId);
+   seqIndices.push(i);
+   if(seqIndices.length>1)seqJoins.push(st.time?'时序':'过程顺序');
+  });
+  if(seqIndices.length>=2)paths.push({title:'关键时序主干',indices:seqIndices,joins:seqJoins});
  }
  return {
   focus:(title||'事件过程').slice(0,40),

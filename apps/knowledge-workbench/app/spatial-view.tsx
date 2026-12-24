@@ -53,9 +53,19 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const [showGlobalDem,setShowGlobalDem]=useState(true),[showGlobalTopo,setShowGlobalTopo]=useState(true);
  const [selectedPlaces,setSelectedPlaces]=useState<string[]>([]),[selectedSites,setSelectedSites]=useState<string[]>([]),[selectionNote,setSelectionNote]=useState('');
  const effectiveEpisode=episode?.steps.length?episode:(general&&(s.sites.length||pack?.places?.length)?buildAutoEpisode(s,pack,caseData,run,eventTitle):episode);
+ const usesLocalStep=!episode?.steps.length&&!!effectiveEpisode?.steps.length;
+ const [localStep,setLocalStep]=useState(-1);
+ const activeStep=usesLocalStep?localStep:step;
+ const selectStep=(i:number)=>{
+  if(usesLocalStep){
+   setLocalStep(i);
+   const st=effectiveEpisode?.steps[i];
+   if(st?.site)onSite(st.site);else if(i<0)onSite("");
+  }else onStep(i);
+ };
  const orderedPlaces=[...pack?.places||[]].sort((a,b)=>(a.order??100)-(b.order??100));
  const arrowData=buildEventArrows(effectiveEpisode,pack,s);
- const interaction=useRef({episode:effectiveEpisode,step,onStep});interaction.current={episode:effectiveEpisode,step,onStep};
+ const interaction=useRef({episode:effectiveEpisode,step:activeStep,onStep:selectStep});interaction.current={episode:effectiveEpisode,step:activeStep,onStep:selectStep};
  const selection=useRef<{features:import('geojson').Feature[];places:string[];sites:string[];camera:import('geojson').Feature[]}>({features:[],places:[],sites:[],camera:[]});
  const mapMode=useRef('core'),showPlaceLabels=useRef(showPlaces);showPlaceLabels.current=showPlaces;
  const showArrowLines=useRef(showArrows);showArrowLines.current=showArrows;
@@ -65,7 +75,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const box=useRef<HTMLDivElement>(null),map=useRef<maplibregl.Map|null>(null),cb=useRef(onSite);
  const layoutLabels=useRef<()=>void>(()=>{});
  cb.current=onSite;
- const active=s.sites.find(v=>v.id===site||selectedSites.includes(v.id)),cur=step>=0?effectiveEpisode?.steps[step]:undefined;
+ const active=s.sites.find(v=>v.id===site||selectedSites.includes(v.id)),cur=activeStep>=0?effectiveEpisode?.steps[activeStep]:undefined;
  const [other,setOther]=useState("S05");
  const compare=general?(s.sites.find(x=>x.id===other&&x.id!==site)?.id||s.sites.find(x=>x.id!==site)?.id||""):other===site?(site==="S04"?"S05":"S04"):other;
  const pair=pairOf(s,site,compare);
@@ -198,9 +208,10 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
    const initArrows=buildEventArrows(interaction.current.episode,pack,s).collection;
    const arrowVis=showArrowLines.current?'visible' as const:'none' as const;
    m.addSource('event-arrows',{type:'geojson',data:initArrows});
-   m.addLayer({id:'event-arrows-casing',source:'event-arrows',type:'line',layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':4.8,'line-opacity':0.76}});
-   m.addLayer({id:'event-arrows-line',source:'event-arrows',type:'line',layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':2.6,'line-opacity':0.94}});
-   m.addLayer({id:'event-arrows-head',source:'event-arrows',type:'symbol',layout:{visibility:arrowVis,'symbol-placement':'line','symbol-spacing':70,'icon-image':'flow-arrow','icon-size':0.85,'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true},paint:{'icon-color':['get','color'],'icon-halo-color':'#ffffff','icon-halo-width':1.4,'icon-opacity':0.98}});
+   m.addLayer({id:'event-arrows-casing',source:'event-arrows',type:'line',layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':3.4,'line-opacity':0.65}});
+   m.addLayer({id:'event-arrows-line',source:'event-arrows',type:'line',filter:['!=',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':2.2,'line-opacity':0.88}});
+   m.addLayer({id:'event-arrows-seq',source:'event-arrows',type:'line',filter:['==',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':1.8,'line-opacity':0.72,'line-dasharray':[4,3]}});
+   m.addLayer({id:'event-arrows-head',source:'event-arrows',type:'symbol',layout:{visibility:arrowVis,'symbol-placement':'line','symbol-spacing':130,'icon-image':'flow-arrow','icon-size':0.72,'icon-rotation-alignment':'map','icon-allow-overlap':false,'icon-ignore-placement':false},paint:{'icon-color':['get','color'],'icon-halo-color':'#ffffff','icon-halo-width':1.2,'icon-opacity':0.92}});
    m.addSource('selected-locations',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
    m.addLayer({id:'selected-areas',source:'selected-locations',type:'fill',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#e8a539','fill-opacity':.17}});
    m.addLayer({id:'selected-lines',source:'selected-locations',type:'line',filter:['in',['geometry-type'],['literal',['LineString','Polygon']]],paint:{'line-color':'#d07a16','line-width':4,'line-dasharray':[3,2]}});
@@ -236,12 +247,23 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
   const b=bindingForStep(cur,pack);
   if(general&&cur&&pack?.stepBindings){
    if(b)focusBinding(b);else{mapMode.current='step';showSelection([],[],[]);setPickedPlace(undefined);setSelectionNote('本条原文暂无已核对的地图对应，已清除上一条高亮。');setPick('')}
-  }else if(general&&step<0&&mapMode.current==='step'){mapMode.current='core';showSelection([],[],[]);setPickedPlace(undefined);setSelectionNote('请选择右侧过程，地图会按原文关联地点、河段或范围。');locate(site)}else{locate(site);setPick('')}
- },[site,step,district,episode?.focus,cur?.quote,pack]);
+  }else if(general&&cur&&cur.site){
+   const stObj=s.sites.find(x=>x.id===cur.site);
+   if(stObj){
+    const matchedPlace=pack?.places?.find(p=>p.name===stObj.name||p.shortName===stObj.name||Math.hypot(p.xy[0]-stObj.xy[0],p.xy[1]-stObj.xy[1])<0.002);
+    const feat:import('geojson').Feature={type:'Feature',geometry:{type:'Point',coordinates:stObj.xy},properties:{siteId:stObj.id,name:stObj.name}};
+    mapMode.current='step';
+    showSelection([feat],matchedPlace?[matchedPlace.id]:[],[stObj.id]);
+    setPickedPlace(matchedPlace);
+    setSelectionNote(`已定位至「${stObj.name}」· ${cur.time||'时刻未列'}`);
+    setPick('');
+   }
+  }else if(general&&activeStep<0&&mapMode.current==='step'){mapMode.current='core';showSelection([],[],[]);setPickedPlace(undefined);setSelectionNote('请选择右侧过程，地图会按原文关联地点、河段或范围。');locate(site)}else{locate(site);setPick('')}
+ },[site,activeStep,district,effectiveEpisode?.focus,cur?.quote,pack]);
  useEffect(()=>{box.current?.querySelectorAll<HTMLElement>('.eventGeoAnchor').forEach(el=>{el.style.display=showPlaces?'':'none'})},[showPlaces]);
  useEffect(()=>{const m=map.current;if(!m||!box.current?.dataset.ready)return;
   const vis=showArrows?'visible':'none';
-  for(const id of ['event-arrows-casing','event-arrows-line','event-arrows-head'])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',vis);
+  for(const id of ['event-arrows-casing','event-arrows-line','event-arrows-seq','event-arrows-head'])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',vis);
  },[showArrows]);
  useEffect(()=>{const m=map.current;if(!m||!box.current?.dataset.ready)return;
   const src=m.getSource('event-arrows') as maplibregl.GeoJSONSource|undefined;
@@ -277,7 +299,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
   {!wide&&effectiveEpisode?.paths&&<div className="geoPaths">
    {effectiveEpisode.paths.map(p=><div key={p.title}><b>{p.title}</b>{p.indices.map((n,i)=><span key={n}>
     {!!i&&<small className={p.joins[i-1]==="时序"?"geoOrder":""}>{p.joins[i-1]} ›</small>}
-    <button aria-pressed={step===n} onClick={()=>onStep(n)}>{effectiveEpisode.steps[n].label}</button>
+    <button aria-pressed={activeStep===n} onClick={()=>selectStep(n)}>{effectiveEpisode.steps[n].label}</button>
    </span>)}</div>)}
    {general?<small>“时序”仅表示先后；地图指示箭头表示文献记载的过程顺序/链路方向，不替代水力流向实测。</small>:<small>“时序”仅表示先后。洞口进水至运营区间漫轨的具体路径与传播时间待核。</small>}
   </div>}
@@ -298,9 +320,9 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
     </div>}
    </div>
    {effectiveEpisode&&!!effectiveEpisode.steps.length?<div className="geoTime"><div className="sectionHead"><b>重点过程 · {effectiveEpisode.steps.length} 步</b><small>点击过程，地图联动对应对象</small></div>
-   <input aria-label="过程时间轴" type="range" min="0" max={effectiveEpisode.steps.length-1} value={Math.max(0,step)} onChange={e=>onStep(+e.target.value)}/>
-   <div className="geoList">{effectiveEpisode.steps.map((t,i)=><button key={i} aria-pressed={step===i} data-lane={t.lane} ref={el=>{if(el&&step===i&&el.parentElement){const p=el.parentElement;p.scrollTop=el.offsetTop-p.clientHeight/2}}} onClick={()=>onStep(i)}><time>{t.time||"时刻未列"}</time><span>{t.label}</span></button>)}</div>
-   {step<0||!cur?<div className="geoReadout">请选择过程。单独查看桥梁、汇流口等空间参照，不会将它们插入时间顺序。</div>:<div className="geoEvidence"><strong>{cur.lane} · {cur.origin||"模型"} · {cur.page}</strong>
+   <input aria-label="过程时间轴" type="range" min="0" max={effectiveEpisode.steps.length-1} value={Math.max(0,activeStep)} onChange={e=>selectStep(+e.target.value)}/>
+   <div className="geoList">{effectiveEpisode.steps.map((t,i)=><button key={i} aria-pressed={activeStep===i} data-lane={t.lane} ref={el=>{if(el&&activeStep===i&&el.parentElement){const p=el.parentElement;p.scrollTop=el.offsetTop-p.clientHeight/2}}} onClick={()=>selectStep(i)}><time>{t.time||"时刻未列"}</time><span>{t.label}</span></button>)}</div>
+   {activeStep<0||!cur?<div className="geoReadout">请选择过程。单独查看桥梁、汇流口等空间参照，不会将它们插入时间顺序。</div>:<div className="geoEvidence"><strong>{cur.lane} · {cur.origin||"模型"} · {cur.page}</strong>
     <p>{cur.note}</p><p>{selectionNote||'未登记本条过程的明确地图对应。'}</p>
     <blockquote>{cur.quote}</blockquote>
     {(cur.sourceId||effectiveEpisode.sourceId)?<button className="linkButton" onClick={()=>open(cur.sourceId||effectiveEpisode.sourceId)}>{cur.file||effectiveEpisode.file} ↗</button>:cur.file||effectiveEpisode.file}
