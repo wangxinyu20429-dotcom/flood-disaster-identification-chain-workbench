@@ -28,7 +28,7 @@ export function Batch({picked,change,begin,rows}:{picked:MaterialRow[],change:(i
  <button className="btn small" disabled={busy} onClick={()=>change([])}>清空</button>
  <button className="btn primary" disabled={busy||!picked.length||picked.length>20} onClick={prepare}>{busy?'正在本机读取…':'读取所选原文'}</button>
  {!!ready.length&&<button className="btn primary" onClick={()=>begin(ready)}>带入知识提炼 · {ready.length} 份</button>}</div>
- <small>批量读取已关联的本地 PDF、MD、TXT，每批最多 20 份、60 万字符。勾选保存在本机，跨页保留。其他材料可从新建提炼导入。</small>
+ <small>批量读取已关联的本地 PDF、MD、TXT、HTML，每批最多 20 份、60 万字符。勾选保存在本机，跨页保留。其他材料可从新建提炼导入。</small>
  {picked.length>0&&<details open={picked.length>20||picked.some(r=>readable(r,connected).length>1)}><summary>核对选择与版本</summary>{picked.map(r=>{const opts=readable(r,connected);return <div className="fileRow" key={r.id}><span>{r.title}</span>{opts.length>1&&<select value={files[r.id]||''} onChange={e=>{setFiles({...files,[r.id]:e.target.value});setReady([])}}><option value="">指定原件</option>{opts.map(f=><option key={f.path} value={f.path}>{f.path}</option>)}</select>}<button className="linkButton" onClick={()=>change(picked.filter(x=>x.id!==r.id).map(x=>x.id))}>移除</button></div>;})}</details>}
  {messages.map((m,i)=><p role="alert" key={i}>{m}</p>)}</section>
 }

@@ -1,5 +1,6 @@
 import type {Material,TextPage} from "./engine";
 import {extractStructuredPdfPages,type PdfSpan} from "./pdf-layout";
+import {decodeTextBytes,extractHtmlText} from "../html-text";
 type PdfAPI={GlobalWorkerOptions:{workerSrc:string};getDocument:(args:unknown)=>{promise:Promise<any>;destroy:()=>Promise<void>}};
 export type FileImportResult={materials:Material[];warnings:string[]};
 export async function materialFromFileWithReport(file:File):Promise<FileImportResult>{
@@ -39,9 +40,10 @@ export async function materialFromFileWithReport(file:File):Promise<FileImportRe
    return {materials:[{documentId:id,title,kind:"literature",pages}],warnings};
   }finally{await task.destroy();}
  }
- const bytes=new Uint8Array(await file.arrayBuffer());let text:string;try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{text=new TextDecoder("gb18030").decode(bytes);}
+ const text=decodeTextBytes(await file.arrayBuffer());
  if(/\.json$/i.test(file.name)){const data=JSON.parse(text);if(data.materials)return {materials:data.materials,warnings:[]};if(data.input?.materials)return {materials:data.input.materials,warnings:[]};if(data.documentId&&data.pages)return {materials:[data],warnings:[]};throw new Error("JSON应为包含materials的提炼输入，或导出的运行JSON");}
- if(!/\.(md|txt)$/i.test(file.name))throw new Error("请选择PDF、Markdown、TXT或模型输入JSON");
+ if(/\.html?$/i.test(file.name)){const clean=extractHtmlText(text);if(clean.length<20)throw new Error("网页快照没有可读正文文字");return {materials:[{documentId:id,title,kind:"literature",pages:[{id:"html",label:"网页正文（页码待补）",text:clean}]}],warnings:[]};}
+ if(!/\.(md|txt)$/i.test(file.name))throw new Error("请选择PDF、Markdown、TXT、HTML或模型输入JSON");
  return {materials:[{documentId:id,title,kind:"literature",pages:[{id:"text",label:"导入文本（页码待补）",text}]}],warnings:[]};
 }
 export async function materialFromFile(file:File):Promise<Material[]>{

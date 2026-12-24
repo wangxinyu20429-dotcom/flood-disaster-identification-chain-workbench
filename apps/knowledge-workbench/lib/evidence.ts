@@ -19,7 +19,7 @@ export function sourceFiles(row:MaterialRow){
 const fileExt=(name:string)=>(name.match(/\.[^.]+$/)?.[0]||'').toLowerCase();
 const normFileName=(name:string)=>name.trim().normalize('NFKC').toLowerCase();
 export function preferReadableFiles(files:ResolvedFile[],connected?:{zotero?:boolean;workbench?:boolean}){
- const readable=files.filter(f=>/\.(pdf|md|txt)$/i.test(f.name));
+ const readable=files.filter(f=>/\.(pdf|md|txt|html?)$/i.test(f.name));
  const groups:ResolvedFile[][]=[];
  for(const f of readable){
   const ext=fileExt(f.name),name=normFileName(f.name);

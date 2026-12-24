@@ -13,6 +13,7 @@ import {preferReadableFiles,sourceFiles} from "../lib/evidence";
 import {ZOTERO_ROOT} from "../lib/device-paths";
 import {groupOf,sourceAttachments} from "../lib/extraction/source-choices";
 import {materialFromFileWithReport} from "../lib/extraction/files";
+import {decodeTextBytes,extractHtmlText} from "../lib/html-text";
 import {useLocalFiles} from "./local-files";
 import "./event-scan.css";
 import {completeSteps,focusPages,spatialContext,spatialGuard} from "../lib/spatial";
@@ -41,7 +42,7 @@ const labels:Record<LineKind,string>={link:"候选链路",state:"状态与观测
 const label=(ref:LocalFileRef)=>ref.rootId===ZOTERO_ROOT?"Zotero":"工作目录";
 function optionsFor(row:MaterialRow,connectedRoots?:{zotero?:boolean;workbench?:boolean}){
  const source=row.sources[0],data=source?.data as SourceData|undefined;
- const raw=sourceFiles(row).filter(f=>/\.(pdf|md|txt|csv)$/i.test(f.name)&&!/(supplementary|补充材料|supporting information)/i.test(f.name));
+ const raw=sourceFiles(row).filter(f=>/\.(pdf|md|txt|csv|html?)$/i.test(f.name)&&!/(supplementary|补充材料|supporting information)/i.test(f.name));
  if(source){
   for(const key of sourceAttachments(source,row).keys){
    if(!raw.some(o=>o.rootId===ZOTERO_ROOT&&o.path.startsWith(key+"/")))
@@ -64,9 +65,6 @@ type Selection=ReturnType<typeof optionsFor>;
 function exportRun(run:ChainRun){
  const a=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:"application/json"}));
  a.href=url;a.download="事件识链_"+run.eventTitle.replace(/[\\/:*?"<>|]/g,"_")+"_"+run.id.slice(0,8)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
-}
-function decode(bytes:ArrayBuffer){
- try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes)}catch{return new TextDecoder("gb18030",{fatal:true}).decode(bytes)}
 }
 type Props={setPoints:(s?:Spatial)=>void;points?:Spatial;onRun:(r:ChainRun)=>void;graph:()=>void;knowledge:Entry[];trial:(id:string)=>void;event:FloodEvent;owner:string;materials:MaterialRow[];initial:string[];record?:Entry;loading:boolean;draft:(d:CaseData)=>void;open:(id:string)=>void;library:()=>void};
 export default function EventScan({points,setPoints,onRun,graph,knowledge,trial,event,owner,materials,record,initial,loading,draft,open,library}:Props){
@@ -130,9 +128,11 @@ export default function EventScan({points,setPoints,onRun,graph,knowledge,trial,
    const result=await materialFromFileWithReport(file);
    return {...meta,pages:result.materials[0].pages,warnings:[...warnings,...result.warnings]};
   }
-  const text=decode(bytes);
-  if(!text.trim())throw Error("没有可读文字");
-  return {...meta,pages:[{id:"body",label:/\.csv$/i.test(file.name)?"数据表":"原文",text}],warnings};
+  const rawText=decodeTextBytes(bytes);
+  const isHtml=/\.html?$/i.test(file.name);
+  const text=isHtml?extractHtmlText(rawText):rawText;
+  if(!text.trim()||(isHtml&&text.trim().length<20))throw Error(isHtml?"网页快照没有可读正文文字":"没有可读文字");
+  return {...meta,pages:[{id:"body",label:/\.csv$/i.test(file.name)?"数据表":isHtml?"网页正文":"原文",text}],warnings};
  }
 function buildHttpChunks(items:{doc:ChainSource;origIndex:number}[]){
  const MAX_CHARS=120000,MAX_DOCS=3;
@@ -358,7 +358,7 @@ async function scan(){
     </div>;
    })}{!loading&&!visible.length&&<p>当前范围内没有可选文件。<button className="linkButton" onClick={library}>查看事件资料</button></p>}</div>
    <details className="scanHelp"><summary>可选文件与识链依据</summary>
-    <p>本场共 {materials.length} 项资料，其中 {all.length} 项已关联 PDF、MD、TXT 或 CSV。CSV 需要对象与状态列，或对象、指标和值列。图层由空间模块读取。图像和压缩包不直接作为文本原文。</p>
+    <p>本场共 {materials.length} 项资料，其中 {all.length} 项已关联 PDF、MD、TXT、HTML 或 CSV。CSV 需要对象与状态列，或对象、指标和值列。网页快照自动去除脚本与导航。图层由空间模块读取。图像和压缩包不直接作为文本原文。</p>
     <p>地理背景 · {data?.geoContext||"未登记"}。启用 GIS 时，空间摘要在提取前参与地点和关系核查。本机规则仅标出原文的显式关系、状态及观测。时间先后、地理邻近和共同受灾均不作为因果依据。论文与多事件陈述单独待辨别。</p>
    </details>
    {local.error&&<p role="alert">{local.error}</p>}{issues.map((m,i)=><p key={i} className="banner error" role="alert">{m}</p>)}

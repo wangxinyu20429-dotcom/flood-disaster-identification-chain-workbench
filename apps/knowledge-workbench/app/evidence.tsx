@@ -47,8 +47,8 @@ function Anchor({item,row,onReplace}:{item:Evidence,row:MaterialRow,onReplace:(x
   }catch(e){setNote((e as Error).message)}
  }
  return <section className="evBox"><strong>{item.stance} · {item.page||'位置待补'}</strong><blockquote>{item.quote}</blockquote>
- {sourceFiles(row).filter(f=>/\.(pdf|md|txt)$/i.test(f.name)).map(f=><button className="btn small" key={f.path} onClick={()=>read(f)}>定位原句 · {f.name}</button>)}
- {row.documents.length>0&&<details><summary>选择本机原件核对（校验文件摘要）</summary><input type="file" accept=".pdf,.md,.txt" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f);e.target.value=''}}/></details>}<small role="status">{note}</small>
+ {sourceFiles(row).filter(f=>/\.(pdf|md|txt|html?)$/i.test(f.name)).map(f=><button className="btn small" key={f.path} onClick={()=>read(f)}>定位原句 · {f.name}</button>)}
+ {row.documents.length>0&&<details><summary>选择本机原件核对（校验文件摘要）</summary><input type="file" accept=".pdf,.md,.txt,.html,.htm" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f);e.target.value=''}}/></details>}<small role="status">{note}</small>
  {result?.unmatched&&<details open><summary>{result.label} · 重新读取的页面</summary><div className="evContext">{result.page.text}</div></details>}
  {result&&!result.unmatched&&<><div className="evContext" onMouseUp={e=>{const sel=window.getSelection();if(sel&&e.currentTarget.contains(sel.anchorNode)&&e.currentTarget.contains(sel.focusNode))setManual(sel.toString().trim())}}>{result.page.text.slice(Math.max(0,result.a-260),result.a)}<mark>{result.page.text.slice(result.a,result.b)}</mark>{result.page.text.slice(result.b,result.b+230)}</div>
  <p>可选取上下文中的原文。修改会先进入编辑窗口。</p>
