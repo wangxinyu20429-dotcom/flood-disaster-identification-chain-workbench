@@ -104,7 +104,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const district=episode?.context.match(/([\u4e00-\u9fa5]{2,4}[区市县])仅作行政区参考/)?.[1];
  const zone=useRef(district);zone.current=district;
  const enabled=useRef(on);enabled.current=on;
- function fitFeatures(features:import('geojson').Feature[]){const b=geometryBounds(features);if(!b)return;if(b[0][0]===b[1][0]&&b[0][1]===b[1][1])map.current?.easeTo({center:b[0],zoom:13,duration:300});else map.current?.fitBounds(b,{padding:60,maxZoom:13.5,duration:300})}
+ function fitFeatures(features:import('geojson').Feature[]){const b=geometryBounds(features);if(!b)return;if(b[0][0]===b[1][0]&&b[0][1]===b[1][1])map.current?.easeTo({center:b[0],zoom:general?11.2:13,duration:300});else map.current?.fitBounds(b,{padding:60,maxZoom:general?11.5:13.5,duration:300})}
  function paintSelection(){
   const m=map.current;if(!m)return;
   const source=m.getSource('selected-locations') as maplibregl.GeoJSONSource|undefined;source?.setData({type:'FeatureCollection',features:selection.current.features});
@@ -183,8 +183,11 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
       if(key==="railways")paint["line-dasharray"]=[3,2];
       m.addLayer({...common,type,paint});
      }
-     else m.addLayer({...common,type:"fill",paint:{"fill-color":color,"fill-opacity":key==='study'||key==='basins'?.12:key==='hard-hit'?.14:key.startsWith('event-')||key.startsWith('flood-')?.28:.74}});
-     if(type==='fill'&&key==='study')m.addLayer({...common,id:key+'-outline',type:'line',paint:{'line-color':color,'line-width':2,'line-dasharray':[4,2]}});
+     else m.addLayer({...common,type:"fill",paint:{"fill-color":color,"fill-opacity":key==='study'?.28:key==='basins'?.18:key==='hard-hit'?.2:key.startsWith('event-')||key.startsWith('flood-')?.32:.74}});
+     if(type==='fill'&&key==='study'){
+      m.addLayer({...common,id:key+'-casing',type:'line',paint:{'line-color':'#ffffff','line-width':5.5,'line-opacity':0.9}});
+      m.addLayer({...common,id:key+'-outline',type:'line',paint:{'line-color':color,'line-width':3.4,'line-opacity':0.98,'line-dasharray':[5,2]}});
+     }
     }
     m.on("click",e=>{
      const arrowHit=m.queryRenderedFeatures(e.point).find(x=>x.source==="event-arrows");
@@ -208,10 +211,10 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
    const initArrows=buildEventArrows(interaction.current.episode,pack,s).collection;
    const arrowVis=showArrowLines.current?'visible' as const:'none' as const;
    m.addSource('event-arrows',{type:'geojson',data:initArrows});
-   m.addLayer({id:'event-arrows-casing',source:'event-arrows',type:'line',layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':3.4,'line-opacity':0.65}});
-   m.addLayer({id:'event-arrows-line',source:'event-arrows',type:'line',filter:['!=',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':2.2,'line-opacity':0.88}});
-   m.addLayer({id:'event-arrows-seq',source:'event-arrows',type:'line',filter:['==',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':1.8,'line-opacity':0.72,'line-dasharray':[4,3]}});
-   m.addLayer({id:'event-arrows-head',source:'event-arrows',type:'symbol',layout:{visibility:arrowVis,'symbol-placement':'line','symbol-spacing':130,'icon-image':'flow-arrow','icon-size':0.72,'icon-rotation-alignment':'map','icon-allow-overlap':false,'icon-ignore-placement':false},paint:{'icon-color':['get','color'],'icon-halo-color':'#ffffff','icon-halo-width':1.2,'icon-opacity':0.92}});
+   m.addLayer({id:'event-arrows-casing',source:'event-arrows',type:'line',layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':5.8,'line-opacity':0.92}});
+   m.addLayer({id:'event-arrows-line',source:'event-arrows',type:'line',filter:['!=',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':3.4,'line-opacity':1.0}});
+   m.addLayer({id:'event-arrows-seq',source:'event-arrows',type:'line',filter:['==',['get','isSeq'],1],layout:{visibility:arrowVis,'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':3.0,'line-opacity':0.96,'line-dasharray':[4,2.5]}});
+   m.addLayer({id:'event-arrows-head',source:'event-arrows',type:'symbol',layout:{visibility:arrowVis,'symbol-placement':'line','symbol-spacing':105,'icon-image':'flow-arrow','icon-size':0.96,'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true},paint:{'icon-color':['get','color'],'icon-halo-color':'#ffffff','icon-halo-width':2.0,'icon-opacity':1.0}});
    m.addSource('selected-locations',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
    m.addLayer({id:'selected-areas',source:'selected-locations',type:'fill',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#e8a539','fill-opacity':.17}});
    m.addLayer({id:'selected-lines',source:'selected-locations',type:'line',filter:['in',['geometry-type'],['literal',['LineString','Polygon']]],paint:{'line-color':'#d07a16','line-width':4,'line-dasharray':[3,2]}});
@@ -277,7 +280,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
   if(m.getLayer(GLOBAL_TOPO_LAYER_ID))m.setLayoutProperty(GLOBAL_TOPO_LAYER_ID,'visibility',showGlobalTopo?'visible':'none');
  },[showGlobalTopo]);
  useEffect(()=>{const m=map.current;if(!m||!box.current?.dataset.ready)return;
-  for(const [k] of mapLayers)for(const id of [k,k+'-outline'])if(m.getLayer(id))m.setLayoutProperty(id,"visibility",on.includes(k)?"visible":"none");
+  for(const [k] of mapLayers)for(const id of [k,k+'-casing',k+'-outline'])if(m.getLayer(id))m.setLayoutProperty(id,"visibility",on.includes(k)?"visible":"none");
  },[on]);
 
  function choosePlace(p:MapPlace){

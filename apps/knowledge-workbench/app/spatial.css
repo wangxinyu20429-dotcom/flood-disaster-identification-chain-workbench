@@ -40,13 +40,13 @@
 .geoEvidence details{margin:8px 0 0;font-size:12px}
 .eventGeoAnchor{width:0;height:0;position:relative;z-index:2}
 .eventGeoLeader{position:absolute;width:1px;height:1px;overflow:visible;pointer-events:none}
-.eventGeoLeader line{stroke:var(--place-color,#146b7d);stroke-width:1.2;opacity:.85}
-.eventGeoDot{position:absolute;left:-4px;top:-4px;width:8px;height:8px;background:var(--place-color,#146b7d);border:1px solid white;border-radius:50%;box-shadow:0 0 2px #345}
-.eventGeoName{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;border:1px solid var(--place-color,#146b7d);border-radius:5px;padding:4px 7px;font:600 12px system-ui;background:#ffffffef;color:#244d59;box-shadow:0 1px 4px #3454;cursor:pointer}
+.eventGeoLeader line{stroke:var(--place-color,#146b7d);stroke-width:1.8;opacity:.95}
+.eventGeoDot{position:absolute;left:-6px;top:-6px;width:12px;height:12px;background:var(--place-color,#146b7d);border:2px solid white;border-radius:50%;box-shadow:0 0 0 1.5px rgba(15,23,42,.55),0 2px 6px rgba(0,0,0,.45)}
+.eventGeoName{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;border:1.8px solid var(--place-color,#146b7d);border-radius:6px;padding:4px 8px;font:700 12px system-ui;background:#ffffff;color:#0f172a;box-shadow:0 2px 6px rgba(15,23,42,.28);cursor:pointer}
 .eventGeoAnchor.isLinked{z-index:20}
-.eventGeoAnchor.isLinked .eventGeoName,.geoPin.isLinked{background:#9c4a11;color:white;border-color:#9c4a11}
-.eventGeoAnchor.isLinked .eventGeoLeader line{stroke:#c56e14;stroke-width:2}
-.eventGeoAnchor.isLinked .eventGeoDot{background:#f4ad37;width:12px;height:12px;left:-6px;top:-6px}
+.eventGeoAnchor.isLinked .eventGeoName,.geoPin.isLinked{background:#b91c1c;color:white;border-color:#7f1d1d;box-shadow:0 0 0 2px #fde68a,0 3px 10px rgba(15,23,42,.38)}
+.eventGeoAnchor.isLinked .eventGeoLeader line{stroke:#b91c1c;stroke-width:2.5}
+.eventGeoAnchor.isLinked .eventGeoDot{background:#facc15;border:2.5px solid #991b1b;width:16px;height:16px;left:-8px;top:-8px}
 .geoSelectionNote{padding:9px 12px;border-left:3px solid #c47d29;background:#fff8e9;font-size:13px;line-height:1.6;margin:8px 0}
 .geoPlaceGroup{margin:10px 0}
 .geoPlaceGroup>strong{display:block;font-size:13px;margin-bottom:5px;color:#486877}

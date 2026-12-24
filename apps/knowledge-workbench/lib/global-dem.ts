@@ -56,7 +56,7 @@ export function addGlobalBaseLayers(
    type: "raster",
    source: GLOBAL_TOPO_SOURCE_ID,
    layout: { visibility: options.showTopo ? "visible" : "none" },
-   paint: { "raster-opacity": 0.9 },
+   paint: { "raster-opacity": 0.68 },
   });
  }
 }

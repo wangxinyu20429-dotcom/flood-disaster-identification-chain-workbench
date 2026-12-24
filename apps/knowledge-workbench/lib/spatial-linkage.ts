@@ -69,7 +69,7 @@ export function buildEventArrows(episode:Episode|undefined,pack:MapPack|undefine
  if(episode?.paths?.length){
   episode.paths.forEach((p,pathIdx)=>{
    const isLink=p.title==='跨地点链路';
-   const color=isLink?'#c92a2a':(p.title==='关键时序主干'?'#0f766e':ARROW_COLORS[pathIdx%ARROW_COLORS.length]);
+   const color=isLink?'#b91c1c':(p.title==='关键时序主干'?'#d61f69':ARROW_COLORS[pathIdx%ARROW_COLORS.length]);
    const bendSign=pathIdx%2===0?1:-1;
    let prev:{idx:number;xy:[number,number];label:string}|undefined;
    for(let i=0;i<p.indices.length;i++){
