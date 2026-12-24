@@ -42,7 +42,7 @@ const labels:Record<LineKind,string>={link:"候选链路",state:"状态与观测
 const label=(ref:LocalFileRef)=>ref.rootId===ZOTERO_ROOT?"Zotero":"工作目录";
 function optionsFor(row:MaterialRow,connectedRoots?:{zotero?:boolean;workbench?:boolean}){
  const source=row.sources[0],data=source?.data as SourceData|undefined;
- const raw=sourceFiles(row).filter(f=>/\.(pdf|md|txt|csv|html?)$/i.test(f.name)&&!/(supplementary|补充材料|supporting information)/i.test(f.name));
+ const raw=sourceFiles(row).filter(f=>/\.(pdf|md|txt|csv|html?)$/i.test(f.name)&&!/(supplementary|补充材料|supporting information|数据总目录|产品目录|未保存原件|数据缺口与获取路径|对象定位索引|试跑证据索引|来源清单|资料清单|文献目录)/i.test(f.name));
  if(source){
   for(const key of sourceAttachments(source,row).keys){
    if(!raw.some(o=>o.rootId===ZOTERO_ROOT&&o.path.startsWith(key+"/")))

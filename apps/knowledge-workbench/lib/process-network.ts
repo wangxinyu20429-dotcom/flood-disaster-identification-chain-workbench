@@ -1,4 +1,4 @@
-import {canonical,factorContext} from "./chain-context.ts";
+import {canonical,factorContext,isGenericRainSynonym} from "./chain-context.ts";
 import type {CaseData} from "./domain";
 import type {ChainRun,Process} from "./event-chain";
 
@@ -37,16 +37,21 @@ export function networkRecords(data?:CaseData,run?:ChainRun){
   return {index:i+1,left,right,process,kind,link};
  }).filter(r=>r.left.every(Boolean)&&r.right.every(Boolean));
 }
-export function reviewedRecords(review:ReviewedNetwork):RecordEdge[]{
- return review.relations.map((r,index)=>{
+const inventoryOutput=/^(?:网页已保存|PDF已保存|图片已保存|仅来源入口|文件已保存|数据已保存|未获取)$/i;
+export function reviewedRecords(review:ReviewedNetwork,event=""):RecordEdge[]{
+ return review.relations.flatMap((r,index)=>{
+  if(r.outputs.length>0&&r.outputs.every(o=>inventoryOutput.test(norm(o))))return [];
+  const left=[...new Set(r.inputs.map(x=>canonical(x,event)))];
+  const right=[...new Set(r.outputs.map(x=>canonical(x,event)))];
+  if(!left.length||!right.length||left.some(a=>right.includes(a)))return [];
   const refs=r.refs.map(([key,page,quote,num]):Link=>{
    const source=review.sources[key];
-   return {from:r.inputs.join("、"),to:r.outputs.join("、"),sourceId:source.sourceId,sourceFile:source.file,sourceSha256:source.hash,
+   return {from:left.join("、"),to:right.join("、"),sourceId:source.sourceId,sourceFile:source.file,sourceSha256:source.hash,
     quote,page,type:r.role,reportedTime:r.time,eventRun:review.runId,engine:num?"模型线索 #"+num:"回查原文"};
   });
-  return {links:r.links,scopeKey:r.scope,index:index+1,link:refs[0],support:refs.slice(1),left:r.inputs,right:r.outputs,topic:r.topic,note:[r.condition,r.reason,r.geo,...r.rules||[]].filter(Boolean).join(" · "),
+  return [{links:r.links,scopeKey:r.scope,index:index+1,link:refs[0],support:refs.slice(1),left,right,topic:r.topic,note:[r.condition,r.reason,r.geo,...r.rules||[]].filter(Boolean).join(" · "),
    kind:r.role==="防护响应"?"应急响应":["过程关联","时序","同场记录","空间条件","文献解释"].includes(r.role)?r.role:["风险","条件支持"].includes(r.role)?"风险或待辨别":"复核关系",
-   process:{inputs:r.inputs,outputs:r.outputs,logic:r.role==="共同作用"?"joint":"unknown"}};
+   process:{inputs:left,outputs:right,logic:r.role==="共同作用"?"joint":"unknown"}}];
  });
 }
 const rootHazardRe=/^(?:[\u4e00-\u9fff]{0,6}(?:等地|市|县|区)?)?(?:“?[\d.·\-]+”?\s*)?(?:破纪录|罕见|持续|极端|特大|严重|短时|强|大)?(?:暴雨|强?降雨|强?降水|台风|风暴潮)(?:天气|过程)?$|^(?:“?[\d.·\-]+”?\s*)?(?:record-breaking|extreme|heavy|intense|severe)?\s*(?:rainstorm|rainfall|precipitation|storm)$/i;
@@ -67,7 +72,7 @@ export function integrateRecords(rows:RecordEdge[],event:string){
   const time=event==="zhengzhou720"?reported.replace(/^(?:(?:2021年)?7月)?(1[7-9]|2[0-3])日/,"2021-07-$1日"):reported;
   const convert=(v:string[])=>[...new Set(v.map(x=>canonical(x,event)))];
   const left=convert(r.left),right=convert(r.right);
-  if(left.some(a=>right.includes(a)))continue;
+  if(left.some(a=>right.includes(a))||right.every(o=>inventoryOutput.test(norm(o))))continue;
   const kind=ctx.uncertain?"风险或待辨别":r.kind;
   const scopeKey=JSON.stringify([place,time]);
   const key=JSON.stringify([[...left].sort(),[...right].sort(),scopeKey,kind,ctx.effect,ctx.logic,ctx.condition,p?.logic,
@@ -86,18 +91,47 @@ export function integrateRecords(rows:RecordEdge[],event:string){
 // using an explicit dashed contextual edge (never disguised as verified direct causation).
 export function unifyIntoMasterChain(rows:RecordEdge[],fallbackRoot="极端暴雨"):RecordEdge[]{
  if(rows.length<=1)return rows;
- const out=[...rows];
+ const normalized:RecordEdge[]=[];
  const rootCounts=new Map<string,number>();
- const allLeft=new Set<string>(),allRight=new Set<string>();
+ for(const r of rows){
+  if(r.right.every(o=>inventoryOutput.test(norm(o))))continue;
+  for(const l of r.left)if(isRootHazardLabel(l))rootCounts.set(l,(rootCounts.get(l)||0)+1);
+ }
+ // Pick the most frequent root hazard label, preferring the canonical/fallback trunk label on ties.
+ const rankedRoots=[...rootCounts.entries()].sort((a,b)=>Number(b[0]===fallbackRoot)-Number(a[0]===fallbackRoot)||b[1]-a[1]);
+ const root=rankedRoots[0]?.[0]||fallbackRoot;
+ // Collapse pure generic rainfall synonyms directly into the single master root node
+ // instead of attaching them underneath as dashed child branches.
+ const mapRoot=(label:string)=>isGenericRainSynonym(label)?root:label;
+ const dedup=new Map<string,RecordEdge>();
+ for(const r of rows){
+  if(r.right.every(o=>inventoryOutput.test(norm(o))))continue;
+  const left=[...new Set(r.left.map(mapRoot))];
+  const right=[...new Set(r.right.map(mapRoot))];
+  if(!left.length||!right.length||left.some(a=>right.includes(a)))continue;
+  const k=JSON.stringify([[...left].sort(),[...right].sort(),r.kind]);
+  const prev=dedup.get(k);
+  if(prev){
+   const merged=[...(prev.support||[])];
+   for(const extra of [r.link,...(r.support||[])]){
+    if(!merged.some(x=>x.sourceId===extra.sourceId&&x.page===extra.page&&x.quote===extra.quote)&&!(prev.link.sourceId===extra.sourceId&&prev.link.page===extra.page&&prev.link.quote===extra.quote))merged.push(extra);
+   }
+   prev.support=merged;
+  }else{
+   const item:RecordEdge={...r,left,right,support:[...(r.support||[])],process:r.process?{...r.process,inputs:left,outputs:right}:undefined};
+   dedup.set(k,item);
+   normalized.push(item);
+  }
+ }
+ const out=[...normalized];
+ const allRight=new Set<string>();
  const adj=new Map<string,Set<string>>();
  const addNode=(s:string)=>{if(!adj.has(s))adj.set(s,new Set());};
- for(const r of rows){
-  for(const l of r.left){addNode(l);allLeft.add(l);if(isRootHazardLabel(l))rootCounts.set(l,(rootCounts.get(l)||0)+1);}
+ for(const r of normalized){
+  for(const l of r.left)addNode(l);
   for(const ri of r.right){addNode(ri);allRight.add(ri);}
   for(const l of r.left)for(const ri of r.right){adj.get(l)!.add(ri);adj.get(ri)!.add(l);}
  }
- let root=[...rootCounts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||"";
- if(!root)root=fallbackRoot;
  if(!adj.has(root))addNode(root);
  // Compute components under current edges
  const seen=new Set<string>();
@@ -114,15 +148,13 @@ export function unifyIntoMasterChain(rows:RecordEdge[],fallbackRoot="极端暴�
   for(let i=0;i<comp.length;i++){
    for(const nxt of adj.get(comp[i])||[])if(!seen.has(nxt)){seen.add(nxt);comp.push(nxt);}
   }
-  // Prefer component roots (nodes with no incoming edge from within the component)
   const compSet=new Set(comp);
   const compIncoming=new Set<string>();
-  for(const r of rows){
+  for(const r of normalized){
    if(r.left.some(x=>compSet.has(x)))for(const ri of r.right)if(compSet.has(ri))compIncoming.add(ri);
   }
   const heads=comp.filter(n=>!compIncoming.has(n));
-  const anchors=(heads.length?heads:[comp[0]]).filter(h=>h!==root);
-  // Prefer a single meteorological/upstream anchor per sub-chain to avoid cluttering the root hub
+  const anchors=(heads.length?heads:[comp[0]]).filter(h=>h!==root&&!isGenericRainSynonym(h));
   const chosen=anchors.sort((a,b)=>Number(isRootHazardLabel(b))-Number(isRootHazardLabel(a))||Number(!allRight.has(b))-Number(!allRight.has(a))).slice(0,2);
   for(const target of chosen){
    out.push({

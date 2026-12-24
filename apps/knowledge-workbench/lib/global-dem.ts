@@ -7,70 +7,39 @@ export const GLOBAL_DEM_HILLSHADE_ID = "global-dem-hillshade";
 export const GLOBAL_TOPO_SOURCE_ID = "global-topo";
 export const GLOBAL_TOPO_LAYER_ID = "global-topo-tiles";
 
+// ArcGIS World_Hillshade sends Access-Control-Allow-Origin: * and renders reliably in WebGL/MapLibre.
+// (AWS S3 terrarium PNGs omit CORS headers, causing silent blank raster-dem rendering.)
 export const GLOBAL_DEM_TILES = [
- "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+ "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
 ];
 export const GLOBAL_TOPO_TILES = [
  "https://tile.opentopomap.org/{z}/{x}/{y}.png",
 ];
 
-export const GLOBAL_DEM_ATTRIBUTION = "全球DEM：AWS/Mapzen Terrain Tiles（SRTM/GMTED2010/ETOPO1）";
-export const GLOBAL_TOPO_ATTRIBUTION = "等高线与路网底图：© OpenTopoMap (CC-BY-SA) · © OpenStreetMap 贡献者";
+export const GLOBAL_DEM_ATTRIBUTION = "全球地形晕渲：Esri World Hillshade（ASTER/SRTM/GMTED）";
+export const GLOBAL_TOPO_ATTRIBUTION = "高程设色、等高线与路网底图：© OpenTopoMap (CC-BY-SA) · © OpenStreetMap 贡献者";
 
-/** Add global DEM elevation ramp + hillshade and optional OpenTopoMap layers underneath event layers. */
+/** Add global terrain hillshade + OpenTopoMap layers underneath event layers. */
 export function addGlobalBaseLayers(
  m: maplibregl.Map,
  options: { showDem: boolean; showTopo: boolean },
 ) {
  if (!m.getSource(GLOBAL_DEM_SOURCE_ID)) {
   m.addSource(GLOBAL_DEM_SOURCE_ID, {
-   type: "raster-dem",
+   type: "raster",
    tiles: GLOBAL_DEM_TILES,
-   encoding: "terrarium",
    tileSize: 256,
-   maxzoom: 15,
+   maxzoom: 16,
   });
  }
  const demVis = options.showDem ? ("visible" as const) : ("none" as const);
- if (!m.getLayer(GLOBAL_DEM_RELIEF_ID)) {
-  m.addLayer({
-   id: GLOBAL_DEM_RELIEF_ID,
-   type: "color-relief",
-   source: GLOBAL_DEM_SOURCE_ID,
-   layout: { visibility: demVis },
-   paint: {
-    "color-relief-opacity": 0.82,
-    "color-relief-color": [
-     "interpolate",
-     ["linear"],
-     ["elevation"],
-     -50, "#a8cde0",
-     0, "#c6e0ed",
-     2, "#cde5cc",
-     40, "#c2deba",
-     150, "#d5e0ae",
-     350, "#e6daa6",
-     650, "#dec292",
-     1100, "#c89e74",
-     1800, "#ab7e62",
-     3000, "#b5a8a0",
-     4500, "#eef1f3",
-    ],
-   },
-  });
- }
  if (!m.getLayer(GLOBAL_DEM_HILLSHADE_ID)) {
   m.addLayer({
    id: GLOBAL_DEM_HILLSHADE_ID,
-   type: "hillshade",
+   type: "raster",
    source: GLOBAL_DEM_SOURCE_ID,
    layout: { visibility: demVis },
-   paint: {
-    "hillshade-exaggeration": 0.36,
-    "hillshade-shadow-color": "#55493a",
-    "hillshade-highlight-color": "#fffef5",
-    "hillshade-accent-color": "#6b7d65",
-   },
+   paint: { "raster-opacity": 0.9 },
   });
  }
  if (!m.getSource(GLOBAL_TOPO_SOURCE_ID)) {
@@ -87,7 +56,7 @@ export function addGlobalBaseLayers(
    type: "raster",
    source: GLOBAL_TOPO_SOURCE_ID,
    layout: { visibility: options.showTopo ? "visible" : "none" },
-   paint: { "raster-opacity": 0.6 },
+   paint: { "raster-opacity": 0.9 },
   });
  }
 }

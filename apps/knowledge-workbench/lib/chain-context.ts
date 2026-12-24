@@ -14,14 +14,27 @@ export function factorContext(quote:string,cue:string,count:number,scope?:unknow
 }
 // Exact phrases only. A local asset or service state is never inferred from a city name.
 const equivalents=[
- ["极端暴雨","极端强降雨","特大暴雨","罕见持续强降水","罕见持续强降雨","破纪录极端降雨","严重暴雨","极端降雨","短时强降水","强降雨","强降水","大雨","extreme rainstorm","extreme rainfall","heavy rainfall","heavy rainstorm","intense rainstorms"],
+ ["极端暴雨","极端强降雨","特大暴雨","罕见持续强降水","罕见持续强降雨","破纪录极端降雨","严重暴雨","极端降雨","极端强降水","短时强降水","短时强降雨","强降雨","强降水","暴雨","降雨","降水","大雨","持续强降雨","持续降雨","持续降水","连续降雨","连日强降雨","连日暴雨","连续多日的暴雨","连续多日暴雨","本轮强降雨过程","本轮强降雨","本轮暴雨","本轮降雨","本次降水过程","本次暴雨过程","本次强降雨","本次降雨","本场暴雨","本场强降雨","这场强降雨","这场暴雨","近期强降雨","近期暴雨","罕见强降雨","强降雨过程","暴雨过程","降雨过程","降水过程","本地强降雨","本地的降水","流域内强降雨","流域内持续降雨","华北地区强降雨过程","上游暴雨","极端暴雨天气","extreme rainstorm","extreme rainfall","heavy rainfall","heavy rainstorm","intense rainstorms","rainfall","rainstorm","heavy rain","persistent rainfall","continuous rainfall","extreme precipitation"],
  ["城市内涝","严重城市内涝","urban inundation","urban waterlogging"],
  ["地铁5号线","地铁五号线","地铁 5 号线","metro line 5","subway line 5"],
  ["道路断行","道路通行中断","road closure"],
  ["供电中断","电力供应中断","power outage","power supply interruption"],
  ["基站退服","通信基站退服","base station outage"],
- ["溢洪道堵塞","溢洪道被堵塞","溢洪道被侵占堵塞","spillway blockage"]
+ ["溢洪道堵塞","溢洪道被堵塞","溢洪道被侵占堵塞","spillway blockage"],
+ ["密云水库","Miyun Reservoir","miyun reservoir"],
+ ["潮白河","Chaobai River","chaobai river"],
+ ["清水河","Qingshui River","qingshui river"],
+ ["滦河","Luan River","luan river"],
+ ["潘家口水库","Panjiakou Reservoir","panjiakou reservoir"],
+ ["大黑汀水库","Daheiting Reservoir","daheiting reservoir"]
 ];
+const genericRainRe=/^(?:本轮|本次|本场|这次|这场|此次|近期|当前|前期|连续多日的?|连日|持续性的?|持续|破纪录的?|罕见的?|特大|极端|极强|严重|短时|局地|上游|本地的?|流域内|华北地区|“?\d+[·.\-]\d+”?)?(?:破纪录的?|罕见的?|特大|极端|极强|严重|短时|持续|强|大)?(?:暴雨|强?降雨|强?降水)(?:天气|过程)?$|^(?:record-breaking|extreme|heavy|intense|severe|persistent|continuous)?\s*(?:rainstorm|rainfall|precipitation|rainstorms|heavy rain)$/i;
+export function isGenericRainSynonym(label:string){
+ const clean=label.normalize("NFKC").trim().replace(/\s+/g," ").replace(/(?<=[一-龥]) (?=[一-龥])/g,"");
+ if(!clean||clean.length>20||/[，,。；;、\d](?![·.\-]\d+”?)/.test(clean.replace(/“?\d+[·.\-]\d+”?/g,"")))return false;
+ if(/(?:站|村|镇|县|河|湖|库|区|市|中心|阶段|第\s*\d|毫米|mm|m³|重现期|年一遇|洪峰|山洪|滑坡|水位|落区|移动|释放|蓄滞)/i.test(clean))return false;
+ return equivalents[0].some(a=>a.toLowerCase()===clean.toLowerCase())||genericRainRe.test(clean);
+}
 export function canonical(label:string,event:string){
  const clean=label.normalize("NFKC").trim().replace(/\s+/g," ").replace(/(?<=[一-龥]) (?=[一-龥])/g,"");
  const same=(a:string)=>a.toLowerCase()===clean.toLowerCase();
@@ -37,5 +50,8 @@ export function canonical(label:string,event:string){
   ["王宗店村洪峰水位抬高近2米","抬高王宗店村洪峰水位近2米"],
   ["郑州国家气象站","郑州国家级气象观测站"]
  ]:[];
- return [...sets,...equivalents].find(set=>set.some(same))?.[0]||clean;
+ const hit=[...sets,...equivalents].find(set=>set.some(same))?.[0];
+ if(hit)return hit;
+ if(isGenericRainSynonym(clean))return event==="zhengzhou720"?"郑州极端暴雨":"极端暴雨";
+ return clean;
 }

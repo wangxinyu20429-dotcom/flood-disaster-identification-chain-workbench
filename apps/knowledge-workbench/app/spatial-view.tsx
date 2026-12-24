@@ -48,7 +48,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  const mapLayers=pack?.styles||layers;
  useEffect(()=>{if(pack?.styles)setOn(pack.styles.map(x=>x[0]).filter(k=>!pack.disabledByDefault?.includes(k)))},[pack]);
  const [pickedPlace,setPickedPlace]=useState<MapPlace>(),[showPlaces,setShowPlaces]=useState(true),[showArrows,setShowArrows]=useState(true);
- const [showGlobalDem,setShowGlobalDem]=useState(true),[showGlobalTopo,setShowGlobalTopo]=useState(false);
+ const [showGlobalDem,setShowGlobalDem]=useState(true),[showGlobalTopo,setShowGlobalTopo]=useState(true);
  const [selectedPlaces,setSelectedPlaces]=useState<string[]>([]),[selectedSites,setSelectedSites]=useState<string[]>([]),[selectionNote,setSelectionNote]=useState('');
  const orderedPlaces=[...pack?.places||[]].sort((a,b)=>(a.order??100)-(b.order??100));
  const arrowData=buildEventArrows(episode,pack,s);
@@ -259,7 +259,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
  }
  return <section className="panel geoBox">
   <div className="sectionHead"><div><h3>{pack?.title||episode?.focus||eventTitle||"事件空间地图"}</h3>
-  <small>{pack?"本地图层已校验 · "+Object.keys(pack.counts).length+" 组矢量 · "+Object.keys(pack.rasters).length+" 组栅格预览":s.sites.length?s.sites.length+" 个位置参考 · 全球 DEM 底图":"全球 DEM 高程底图（本事件待接入已核验点位与本地图层包）"}　{new Date(s.created).toLocaleDateString()}</small></div>
+  <small>{pack?"本地图层已校验 · "+Object.keys(pack.counts).length+" 组矢量 · "+Object.keys(pack.rasters).length+" 组栅格预览":s.sites.length?s.sites.length+" 个位置参考 · 全球地形与路网底图":"全球地形与路网底图（本事件待接入已核验点位与本地图层包）"}　{new Date(s.created).toLocaleDateString()}</small></div>
   {general?<div className="buttonRow">{pack?.focusBounds&&<button className="btn" onClick={()=>{mapMode.current='core';onSite('');locate('')}}>事件核心区</button>}<button className="btn" onClick={()=>{mapMode.current='full';onSite("");locate("")}}>{pack?'完整研究区':s.sites.length?'全部点位':'回到研究区'}</button></div>:<div className="buttonRow"><button className="btn" onClick={()=>{onSite("");map.current?.fitBounds([[113.49,34.63],[113.72,34.84]],{padding:32,duration:300})}}>主城区</button>
   <button className="btn" onClick={()=>map.current?.fitBounds([s.sites[3].xy,s.sites[4].xy],{padding:75})}>五龙口至受困区间</button></div>}</div>
   {(!general||mapFile)&&!pack&&s.sites.length>0&&<div className="geoNotice">{mapFile?'连接「识链工作台」目录，自动读取本事件的GIS图层包：'+mapFile.file.path:'连接「识链工作台」或「郑州720」目录，可自动读取 09_空间识链 下的本地文件。'}
@@ -278,7 +278,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
   <div className={"geoColumns"+(wide?" wide":"")}>
    <div>
     <div className="geoStage" data-active={site} data-linked-places={selectedPlaces.join(',')} data-linked-sites={selectedSites.join(',')} data-arrows={showArrows&&arrowData.legend.length?'on':'off'} data-global-dem={showGlobalDem?'on':'off'} data-global-topo={showGlobalTopo?'on':'off'}><div ref={box} className="geoMap"/>{pick&&<button className="geoInfo" onClick={()=>setPick("")}>{pick}　×</button>}</div>
-    <div className="geoArrowBar"><label><input type="checkbox" checked={showGlobalDem} onChange={e=>setShowGlobalDem(e.target.checked)}/>全球 DEM 高程底图</label><label><input type="checkbox" checked={showGlobalTopo} onChange={e=>setShowGlobalTopo(e.target.checked)}/>等高线与路网 (OpenTopoMap)</label>{!!arrowData.legend.length&&<><label><input type="checkbox" checked={showArrows} onChange={e=>setShowArrows(e.target.checked)}/>事件过程指示箭头</label><div className="geoArrowLegend">{arrowData.legend.map(item=><span key={item.group}><i style={{background:item.color}}/>{item.group}（{item.count}）</span>)}</div></>}</div>
+    <div className="geoArrowBar"><label><input type="checkbox" checked={showGlobalTopo} onChange={e=>setShowGlobalTopo(e.target.checked)}/>高程设色、等高线与路网 (OpenTopoMap)</label><label><input type="checkbox" checked={showGlobalDem} onChange={e=>setShowGlobalDem(e.target.checked)}/>全球地形晕渲 (ArcGIS)</label>{!!arrowData.legend.length&&<><label><input type="checkbox" checked={showArrows} onChange={e=>setShowArrows(e.target.checked)}/>事件过程指示箭头</label><div className="geoArrowLegend">{arrowData.legend.map(item=><span key={item.group}><i style={{background:item.color}}/>{item.group}（{item.count}）</span>)}</div></>}</div>
     {selectionNote&&<p className="geoSelectionNote" role="status">{selectionNote}</p>}{!!pack?.places?.length&&<p className="compactMeta">细引线连接名称和地理锚点，橙色高亮对应当前过程；带箭头弧线示意文献记载的过程顺序/链路方向，不代表实测水流路径。</p>}<small>{pack?.attribution||<>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap 贡献者</a> · 近期路网与设施 · Copernicus DSM · WorldPop 2021</>} · {GLOBAL_DEM_ATTRIBUTION}{showGlobalTopo?` · ${GLOBAL_TOPO_ATTRIBUTION}`:''}</small>
     {pack&&<details className="geoLayers" open={wide}><summary>图层选择 · 已开 {on.length} 层</summary>
     <div>{mapLayers.map(([k,label,color])=><label key={k}><input type="checkbox" checked={on.includes(k)} onChange={()=>setOn(on.includes(k)?on.filter(x=>x!==k):[...on,k])}/><i style={{background:color}}/>{label} {pack.counts[k]||""}</label>)}</div>
@@ -301,7 +301,7 @@ export function SpatialView({s,site,onSite,episode,step,onStep,open,wide,embedde
     <details><summary>空间判据与运行记录</summary><p style={{whiteSpace:"pre-line"}}>{episode.context}</p>{episode.engine} · {episode.date}<br/>{episode.runId}<br/>{cur.hash||episode.hash}</details>
    </div>}
     {episode.outcome&&<details className="geoOutcome"><summary>调查报告中的事故后果 · {episode.outcome.page}</summary><p>{episode.outcome.quote}</p></details>}
-   </div>:<div className="geoReadout"><b>{s.sites.length?"参考地点":"全球 DEM 预览底图"}</b>{s.sites.length?<>{s.sites.map(v=><p key={v.id}><button className="linkButton" onClick={()=>onSite(v.id)}>{v.name}</button> · {v.precision}</p>)}选择地点查看空间条件。</>:<p>本事件尚未登记已核验的站点/村镇坐标或本地 GIS 图层包，当前默认显示全球 DEM 高程与地形晕渲底图（AWS/Mapzen Terrain Tiles，最高缩放至 15 级），可勾选上方「等高线与路网」对照地形与交通走廊。不将默认视野视作灾害点位。</p>}</div>}
+   </div>:<div className="geoReadout"><b>{s.sites.length?"参考地点":"全球地形与路网底图"}</b>{s.sites.length?<>{s.sites.map(v=><p key={v.id}><button className="linkButton" onClick={()=>onSite(v.id)}>{v.name}</button> · {v.precision}</p>)}选择地点查看空间条件。</>:<p>本事件尚未登记已核验的站点/村镇坐标或本地 GIS 图层包，当前默认显示高程设色、等高线与路网底图（OpenTopoMap + ArcGIS World Hillshade）。导入已核验的 GeoJSON 点位或连接本地图层包后，将叠加灾害点位与事件指示箭头。</p>}</div>}
   </div>
  </section>
 }

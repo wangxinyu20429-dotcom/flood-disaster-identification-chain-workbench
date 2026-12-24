@@ -7,7 +7,7 @@ type Bucket=keyof typeof categories;
 type Source=Pick<ChainSource,"file"|"kind"|"multi">;
 type Point={name:string;state:string;time:string;quote:string;file:string};
 const compact=(s:string="")=>s.normalize("NFKC").replace(/\s/g,"").toLowerCase();
-const indexFile=/资料清单|文献目录|数据与可得性|数据目录|来源索引|资料索引|readme\b/i;
+const indexFile=/资料清单|文献目录|数据与可得性|数据目录|数据总目录|产品目录|来源索引|资料索引|来源清单|文件清单|下载清单|数据清单|未保存原件|数据缺口|定位索引|证据索引|readme\b/i;
 const derivative=/复盘与首轮识链|城市灾害链机制分析|研究笔记|识链工作报告|提炼记录/;
 const uncertain=/模拟情景|模拟结果|模型预测|数值模拟|可能|假设|预计|推测|若发生|尚未证实|未发生|并未|未造成|没有导致|无法确定|未发现|无证据|疑似|\b(?:modelled|modeled|simulat\w*|scenario|hypothetical|could|would|might|may|if|no evidence|not|never)\b/i;
 const change=/停航|冲断|退行|制动|瘫痪|关闭|损坏|抢修|截断|被冲|冲入|漫过|受淹|超限|涌入|脱轨|停业|封路|转院|倒塌|垮塌|坍塌|冲毁|冲倒|断行|限行|受限|停运|停驶|停电|断电|断水|停水|停诊|停产|停止|进水|积水|内涝|倒灌|被淹|淹没|漫溢|漫坝|溃|洪峰|管涌|退水|恢复|回落|退服|受损|损坏|中断|被困|迫停|失电|致死|爆炸|疏散|抢通|撤离|封闭|关闭|启动|响应|解除|超警|超汛限|抢险|故障|瘫痪|下泄|泄洪|预警|转移|阻断|受阻|放行|拦截|塌方|冲刷|山洪|滑坡|泥石流|受淹|取消|禁止|失联|强降雨|暴雨|降水|降雨|雨强|水位|流量|雨量|水深|inundat|rainfall|flood|collapse|shut|disrupt|overflow|outage|clos|fail|evacuat|breach|blocked|suspend|restor|water level/i;

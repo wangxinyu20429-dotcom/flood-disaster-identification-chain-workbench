@@ -129,7 +129,7 @@ export default function EventNetwork(props:Props){
  const [site,selectSite]=useState("");
  const [pending,setPending]=useState(true),[direct,setDirect]=useState(false),[unified,setUnified]=useState(true);
  const raw=useMemo(()=>networkRecords(data,run),[data,run]);
- const rows=useMemo(()=>review?reviewedRecords(review):[],[review]);
+ const rows=useMemo(()=>review?reviewedRecords(review,run?.eventId||data?.catalogueKey||""):[],[review,run?.eventId,data?.catalogueKey]);
  const curated=!!review;
  const chapter=review?.chapters?.find(c=>c.title===topic);
  const previous=run?run.episode:study?.episode;
