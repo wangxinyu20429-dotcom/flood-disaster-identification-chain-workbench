@@ -49,7 +49,8 @@ export function reviewedRecords(review:ReviewedNetwork,event=""):RecordEdge[]{
    return {from:left.join("、"),to:right.join("、"),sourceId:source.sourceId,sourceFile:source.file,sourceSha256:source.hash,
     quote,page,type:r.role,reportedTime:r.time,eventRun:review.runId,engine:num?"模型线索 #"+num:"回查原文"};
   });
-  return [{links:r.links,scopeKey:r.scope,index:index+1,link:refs[0],support:refs.slice(1),left,right,topic:r.topic,note:[r.condition,r.reason,r.geo,...r.rules||[]].filter(Boolean).join(" · "),
+  const primary:Link=refs[0]||{from:left.join("、"),to:right.join("、"),sourceId:"",sourceFile:"",quote:r.original||"",page:"",type:r.role,reportedTime:r.time,eventRun:review.runId,engine:"回查原文"};
+  return [{links:r.links,scopeKey:r.scope,index:index+1,link:primary,support:refs.slice(1),left,right,topic:r.topic,note:[r.condition,r.reason,r.geo,...r.rules||[]].filter(Boolean).join(" · "),
    kind:r.role==="防护响应"?"应急响应":["过程关联","时序","同场记录","空间条件","文献解释"].includes(r.role)?r.role:["风险","条件支持"].includes(r.role)?"风险或待辨别":"复核关系",
    process:{inputs:left,outputs:right,logic:r.role==="共同作用"?"joint":"unknown"}}];
  });
@@ -114,7 +115,8 @@ export function unifyIntoMasterChain(rows:RecordEdge[],fallbackRoot="极端暴�
   if(prev){
    const merged=[...(prev.support||[])];
    for(const extra of [r.link,...(r.support||[])]){
-    if(!merged.some(x=>x.sourceId===extra.sourceId&&x.page===extra.page&&x.quote===extra.quote)&&!(prev.link.sourceId===extra.sourceId&&prev.link.page===extra.page&&prev.link.quote===extra.quote))merged.push(extra);
+    if(!extra)continue;
+    if(!merged.some(x=>x&&x.sourceId===extra.sourceId&&x.page===extra.page&&x.quote===extra.quote)&&!(prev.link&&prev.link.sourceId===extra.sourceId&&prev.link.page===extra.page&&prev.link.quote===extra.quote))merged.push(extra);
    }
    prev.support=merged;
   }else{
